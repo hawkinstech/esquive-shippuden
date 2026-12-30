@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Esquive</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Arrière-plan animé subtil -->
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+    <canvas id="bg-canvas"></canvas>
+    <div class="bg-noise"></div>
+  </div>
+
+  <main class="app">
+    <!-- ACCUEIL -->
+    <section id="screen-home" class="screen active">
+      <div class="glass card home-card">
+        <header class="home-header">
+          <p class="eyebrow">Jeu de mots en équipe</p>
+          <h1>Esquive</h1>
+          <p class="lead">
+            Fais deviner le mot à ton équipe avant la fin du temps.
+            L'équipe adverse a secrètement interdit plusieurs indices.
+          </p>
+        </header>
+
+        <div class="form-block">
+          <label for="input-name">Votre pseudo</label>
+          <input id="input-name" type="text" maxlength="18" placeholder="Ex : Camille" autocomplete="off" />
+        </div>
+
+        <div id="resume-banner" class="resume-banner hidden">
+          <div>
+            <strong>Partie en cours</strong>
+            <span id="resume-info" class="muted small">Salon ----</span>
+          </div>
+          <button id="btn-resume" class="btn btn-secondary btn-sm">Reprendre</button>
+        </div>
+
+        <div id="home-error" class="alert hidden"></div>
+
+        <div class="home-actions">
+          <button id="btn-create" class="btn btn-primary btn-full">Créer un salon</button>
+
+          <div class="separator"><span>ou</span></div>
+
+          <div class="join-row">
+            <input id="input-code" type="text" maxlength="4" placeholder="CODE" autocomplete="off" />
+            <button id="btn-join" class="btn btn-secondary">Rejoindre</button>
+          </div>
+        </div>
+
+        <div class="rules-brief">
+          <div><span>1</span> Les adversaires bannissent en secret les indices évidents.</div>
+          <div><span>2</span> L'orateur décrit le mot sans connaître les pièges.</div>
+          <div><span>3</span> Un mot piégé prononcé et c'est le buzz adverse.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SALON -->
+    <section id="screen-lobby" class="screen">
+      <div class="lobby-shell">
+        <header class="glass lobby-topbar stagger-item" data-dir="left" style="--i:0">
+          <div class="lobby-title-group">
+            <span class="eyebrow">Salon multijoueur</span>
+            <div class="code-row">
+              <strong id="lobby-code" class="room-code">----</strong>
+              <button id="btn-copy" class="btn btn-ghost btn-sm">Copier le lien</button>
+            </div>
+          </div>
+          <button id="btn-leave" class="btn btn-ghost btn-sm">Quitter</button>
+        </header>
+
+        <div class="lobby-layout">
+          <!-- Colonne gauche : Équipes -->
+          <div class="lobby-teams">
+            <div class="glass team-panel stagger-item" data-dir="left" style="--i:1">
+              <div class="team-panel-head">
+                <div>
+                  <span class="team-name" id="label-team-a">Équipe A</span>
+                  <span class="team-count" id="count-team-a">0 joueur</span>
+                </div>
+                <button class="btn btn-ghost btn-xs" id="btn-join-a">Rejoindre</button>
+              </div>
+              <ul id="list-team-a" class="player-list"></ul>
+              <div class="team-panel-foot" id="bot-foot-a">
+                <button class="btn btn-ghost btn-xs hidden" id="btn-add-bot-a">+ Bot</button>
+                <button class="btn btn-ghost btn-xs hidden" id="btn-rm-bot-a">− Retirer bot</button>
+              </div>
+            </div>
+
+            <div class="glass team-panel stagger-item" data-dir="left" style="--i:2">
+              <div class="team-panel-head">
+                <div>
+                  <span class="team-name" id="label-team-b">Équipe B</span>
+                  <span class="team-count" id="count-team-b">0 joueur</span>
+                </div>
+                <button class="btn btn-ghost btn-xs" id="btn-join-b">Rejoindre</button>
+              </div>
+              <ul id="list-team-b" class="player-list"></ul>
+              <div class="team-panel-foot" id="bot-foot-b">
+                <button class="btn btn-ghost btn-xs hidden" id="btn-add-bot-b">+ Bot</button>
+                <button class="btn btn-ghost btn-xs hidden" id="btn-rm-bot-b">− Retirer bot</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Colonne droite : Paramètres & Lancement -->
+          <aside class="glass lobby-sidebar stagger-item" data-dir="right" style="--i:3">
+            <span class="eyebrow">Paramètres de la partie</span>
+
+            <div class="setting-list">
+              <div class="setting-row">
+                <label>Mots interdits</label>
+                <div class="segmented" id="set-bans">
+                  <button data-val="3">3</button>
+                  <button data-val="4">4</button>
+                  <button data-val="5">5</button>
+                  <button data-val="6">6</button>
+                </div>
+              </div>
+
+              <div class="setting-row">
+                <label>Chrono piège</label>
+                <div class="segmented" id="set-trap-duration">
+                  <button data-val="20">20s</button>
+                  <button data-val="30">30s</button>
+                  <button data-val="45">45s</button>
+                  <button data-val="60">60s</button>
+                </div>
+              </div>
+
+              <div class="setting-row">
+                <label>Chrono devine</label>
+                <div class="segmented" id="set-guess-duration">
+                  <button data-val="45">45s</button>
+                  <button data-val="60">60s</button>
+                  <button data-val="90">90s</button>
+                  <button data-val="120">2m</button>
+                </div>
+              </div>
+
+              <div class="setting-row">
+                <label>Score cible</label>
+                <div class="segmented" id="set-target">
+                  <button data-val="3">3</button>
+                  <button data-val="5">5</button>
+                  <button data-val="7">7</button>
+                  <button data-val="10">10</button>
+                  <button data-val="0">∞</button>
+                </div>
+              </div>
+
+              <div class="setting-row">
+                <label>Sur Mot Piégé</label>
+                <div class="segmented" id="set-trap-mode">
+                  <button data-val="opp">+1 Adverse</button>
+                  <button data-val="none">0 point</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="lobby-error" class="alert hidden"></div>
+
+            <div class="sidebar-footer">
+              <p id="lobby-hint" class="muted small">En attente de l'hôte...</p>
+              <button id="btn-start" class="btn btn-primary btn-full btn-action hidden">Lancer la partie</button>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- JEU -->
+    <section id="screen-game" class="screen">
+      <div class="game-shell">
+        <header class="glass score-bar">
+          <div class="score-team" id="sb-team-a">
+            <span class="sb-name" id="sb-name-a">Équipe A</span>
+            <strong class="sb-score" id="sb-score-a">0</strong>
+          </div>
+
+          <div class="score-center">
+            <span class="round-label">Manche <strong id="hud-round">1</strong></span>
+            <span class="timer-pill" id="hud-timer">00:30</span>
+          </div>
+
+          <div class="score-team score-team-right" id="sb-team-b">
+            <strong class="sb-score" id="sb-score-b">0</strong>
+            <span class="sb-name" id="sb-name-b">Équipe B</span>
+          </div>
+          <div class="timer-track" aria-hidden="true">
+            <div class="timer-fill" id="timer-fill"></div>
+          </div>
+        </header>
+
+        <div class="glass card stage-card">
+          <div id="stage-content"></div>
+        </div>
+
+        <div class="game-bottom-bar">
+          <span class="muted small">Salon <strong id="hud-code">----</strong></span>
+          <div class="game-bottom-actions">
+            <button id="btn-game-lobby" class="btn btn-ghost btn-xs hidden">Retour au salon</button>
+            <button id="btn-game-leave" class="btn btn-ghost btn-xs">Quitter</button>
+          </div>
+        </div>
+
+        <div id="history-wrap" class="glass card history-card hidden">
+          <p class="eyebrow">Dernières manches</p>
+          <ul id="history-list" class="history-list"></ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="client.js"></script>
+</body>
+</html>
