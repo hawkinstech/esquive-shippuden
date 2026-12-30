@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Esquive</title>
+  <title>Esquive & Coup Fatal</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -20,9 +20,43 @@
   </div>
 
   <main class="app">
-    <!-- ACCUEIL -->
-    <section id="screen-home" class="screen active">
+    <!-- HUB PRINCIPAL (2 MODES DE JEU) -->
+    <section id="screen-hub" class="screen active">
+      <div class="hub-shell">
+        <header class="hub-header stagger-item" data-dir="left" style="--i:0">
+          <p class="eyebrow">Arcade multijoueur en ligne</p>
+          <h1>Choisissez un jeu</h1>
+          <p class="lead">Deux modes indépendants, en temps réel avec vos amis.</p>
+        </header>
+
+        <div class="hub-grid">
+          <button type="button" id="hub-open-esquive" class="glass mode-card mode-esquive stagger-item" data-dir="left" style="--i:1">
+            <span class="mode-tag">2 équipes · Oral</span>
+            <h2>Esquive</h2>
+            <p>
+              Faites deviner un mot à votre équipe pendant que les adversaires ont secrètement banni les indices évidents.
+            </p>
+            <span class="mode-cta">Jouer à Esquive →</span>
+          </button>
+
+          <button type="button" id="hub-open-cf" class="glass mode-card mode-cf stagger-item" data-dir="right" style="--i:2">
+            <span class="mode-tag">Quiz · Temps réel</span>
+            <h2>Coup Fatal</h2>
+            <p>
+              Affrontez-vous sur des centaines de questions en mode Classique, course au Buzzer ou Présentateur.
+            </p>
+            <span class="mode-cta">Jouer à Coup Fatal →</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ACCUEIL ESQUIVE -->
+    <section id="screen-home" class="screen">
       <div class="glass card home-card">
+        <div class="back-row">
+          <button type="button" id="btn-esquive-back-hub" class="btn btn-ghost btn-xs">← Modes</button>
+        </div>
         <header class="home-header">
           <p class="eyebrow">Jeu de mots en équipe</p>
           <h1>Esquive</h1>
@@ -213,10 +247,144 @@
         </div>
       </div>
     </section>
+
+    <!-- ==============================
+         COUP FATAL — ACCUEIL
+         ============================== -->
+    <section id="screen-cf-home" class="screen">
+      <div class="cf-home-shell">
+        <div class="glass card cf-home-card stagger-item" data-dir="left" style="--i:0">
+          <div class="back-row">
+            <button type="button" id="btn-cf-back-hub" class="btn btn-ghost btn-xs">← Modes</button>
+          </div>
+          <header class="home-header">
+            <p class="eyebrow">Quiz multijoueur</p>
+            <h1 class="cf-title">Coup Fatal</h1>
+            <p class="lead">Choisissez votre style de quiz et créez un salon ou rejoignez une partie.</p>
+          </header>
+
+          <div class="form-block">
+            <label for="cf-input-name">Votre pseudo</label>
+            <input id="cf-input-name" type="text" maxlength="18" placeholder="Ex : Lucas" autocomplete="off" />
+          </div>
+
+          <div id="cf-resume-banner" class="resume-banner hidden">
+            <div>
+              <strong>Partie en cours</strong>
+              <span id="cf-resume-info" class="muted small">Salon ----</span>
+            </div>
+            <button id="cf-btn-resume" class="btn btn-secondary btn-sm">Reprendre</button>
+          </div>
+
+          <div id="cf-home-error" class="alert hidden"></div>
+
+          <div class="home-actions">
+            <button id="cf-btn-create" class="btn btn-cf btn-full btn-action">Créer un salon</button>
+            <div class="separator"><span>ou</span></div>
+            <div class="join-row">
+              <input id="cf-input-code" type="text" maxlength="4" placeholder="CODE" autocomplete="off" />
+              <button id="cf-btn-join" class="btn btn-secondary btn-action">Rejoindre</button>
+            </div>
+          </div>
+        </div>
+
+        <aside class="glass card cf-public-card stagger-item" data-dir="right" style="--i:1">
+          <span class="eyebrow">Salons publics</span>
+          <ul id="cf-public-list" class="cf-public-list"></ul>
+        </aside>
+      </div>
+    </section>
+
+    <!-- COUP FATAL — SALON -->
+    <section id="screen-cf-lobby" class="screen">
+      <div class="lobby-shell">
+        <header class="glass lobby-topbar stagger-item" data-dir="left" style="--i:0">
+          <div class="lobby-title-group">
+            <span class="eyebrow">Coup Fatal · Salon</span>
+            <div class="code-row">
+              <strong id="cf-lobby-code" class="room-code cf-code">----</strong>
+              <button id="cf-btn-copy" class="btn btn-ghost btn-sm">Copier le lien</button>
+            </div>
+          </div>
+          <button id="cf-btn-leave" class="btn btn-ghost btn-sm">Quitter</button>
+        </header>
+
+        <div class="lobby-layout">
+          <div class="glass team-panel stagger-item" data-dir="left" style="--i:1">
+            <div class="team-panel-head">
+              <div>
+                <span class="team-name">Joueurs connectés</span>
+                <span class="team-count" id="cf-lobby-count">0 joueur</span>
+              </div>
+            </div>
+            <ul id="cf-lobby-players" class="player-list"></ul>
+          </div>
+
+          <aside class="glass lobby-sidebar stagger-item" data-dir="right" style="--i:2">
+            <span class="eyebrow">Paramètres</span>
+            <div class="setting-list">
+              <div class="setting-row">
+                <label>Mode de jeu</label>
+                <div class="segmented" id="cf-set-mode">
+                  <button data-val="classique">Classique</button>
+                  <button data-val="buzzer">Buzzer</button>
+                  <button data-val="presentateur">Présent.</button>
+                </div>
+              </div>
+              <div class="setting-row">
+                <label>Chrono initial</label>
+                <div class="segmented" id="cf-set-time">
+                  <button data-val="30">30s</button>
+                  <button data-val="45">45s</button>
+                  <button data-val="60">60s</button>
+                  <button data-val="90">90s</button>
+                  <button data-val="120">2m</button>
+                </div>
+              </div>
+              <div class="setting-row">
+                <label>Visibilité</label>
+                <div class="segmented" id="cf-set-public">
+                  <button data-val="true">Public</button>
+                  <button data-val="false">Privé</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="cf-lobby-error" class="alert hidden"></div>
+
+            <div class="sidebar-footer">
+              <p id="cf-lobby-hint" class="muted small">En attente de l'hôte...</p>
+              <button id="cf-btn-start" class="btn btn-cf btn-full btn-action hidden">Lancer la partie</button>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- COUP FATAL — JEU -->
+    <section id="screen-cf-game" class="screen">
+      <div class="cf-game-shell">
+        <header class="glass cf-players-strip stagger-item" data-dir="left" style="--i:0" id="cf-players-strip"></header>
+
+        <div class="glass card stage-card stagger-item" data-dir="right" style="--i:1">
+          <div id="cf-stage-content"></div>
+        </div>
+
+        <div class="game-bottom-bar">
+          <span class="muted small">Coup Fatal · Salon <strong id="cf-hud-code">----</strong></span>
+          <div class="game-bottom-actions">
+            <button id="cf-btn-pause" class="btn btn-ghost btn-xs hidden">Pause</button>
+            <button id="cf-btn-game-lobby" class="btn btn-ghost btn-xs hidden">Salon</button>
+            <button id="cf-btn-game-leave" class="btn btn-ghost btn-xs">Quitter</button>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <div id="toast" class="toast hidden"></div>
 
   <script src="client.js"></script>
+  <script src="coupfatal.js"></script>
 </body>
 </html>

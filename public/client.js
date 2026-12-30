@@ -66,10 +66,14 @@
   })();
 
   const screens = {
+    hub: document.getElementById('screen-hub'),
     home: document.getElementById('screen-home'),
     lobby: document.getElementById('screen-lobby'),
     game: document.getElementById('screen-game'),
   };
+
+  const hubOpenEsquive = document.getElementById('hub-open-esquive');
+  const btnEsquiveBackHub = document.getElementById('btn-esquive-back-hub');
 
   const inputName = document.getElementById('input-name');
   const inputCode = document.getElementById('input-code');
@@ -151,12 +155,17 @@
 
   inputName.value = localStorage.getItem('esquive_name') || '';
 
-  const urlRoom = new URLSearchParams(window.location.search).get('room');
-  if (urlRoom) inputCode.value = urlRoom.toUpperCase().slice(0, 4);
+  const urlParams = new URLSearchParams(window.location.search);
+  const urlRoom = urlParams.get('room');
+  const urlCf = urlParams.get('cf');
+  if (urlRoom) {
+    inputCode.value = urlRoom.toUpperCase().slice(0, 4);
+    showScreen('home');
+  }
 
   function showScreen(name) {
-    Object.values(screens).forEach((s) => s.classList.remove('active'));
-    screens[name].classList.add('active');
+    document.querySelectorAll('.screen').forEach((s) => s.classList.remove('active'));
+    if (screens[name]) screens[name].classList.add('active');
   }
 
   function showToast(text) {
@@ -652,12 +661,22 @@
     }
   }
 
-  // Reconnexion automatique si une session est mémorisée
+  // Reconnexion automatique uniquement si une session Esquive est mémorisée (et pas ?cf=)
   const saved = loadSession();
-  if (saved && saved.code && saved.token) {
+  if (saved && saved.code && saved.token && !urlCf) {
     resumeInfo.textContent = `Salon ${saved.code}`;
     resumeBanner.classList.remove('hidden');
     connect(() => send({ type: 'reconnect', code: saved.code, token: saved.token }));
+  }
+
+  if (hubOpenEsquive) {
+    hubOpenEsquive.addEventListener('click', () => showScreen('home'));
+  }
+  if (btnEsquiveBackHub) {
+    btnEsquiveBackHub.addEventListener('click', () => {
+      history.replaceState(null, '', location.pathname);
+      showScreen('hub');
+    });
   }
 
   btnResume.addEventListener('click', () => {

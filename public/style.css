@@ -1186,3 +1186,296 @@ input[type="text"]:focus {
     min-height: 0;
   }
 }
+
+/* =========================================================
+   HUB 2 MODES + COUP FATAL (MÊME DESIGN SYSTEM)
+   ========================================================= */
+
+.hub-shell {
+  width: 100%;
+  max-width: 920px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.hub-header {
+  text-align: center;
+}
+
+.hub-header h1 {
+  font-size: clamp(34px, 5vw, 48px);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  background: linear-gradient(120deg, var(--duo-a) 0%, #f1f5f9 50%, var(--duo-b) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.hub-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+
+.mode-card {
+  text-align: left;
+  border-radius: 22px;
+  padding: 30px 28px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: var(--text);
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+              border-color 0.2s ease,
+              background 0.2s ease;
+}
+
+.mode-card:hover {
+  transform: translateY(-3px);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.mode-card:active {
+  transform: scale(0.985);
+}
+
+.mode-esquive {
+  border-top: 2px solid var(--duo-a-border);
+}
+
+.mode-esquive:hover {
+  border-color: var(--duo-a-border);
+}
+
+.mode-cf {
+  border-top: 2px solid var(--duo-b-border);
+}
+
+.mode-cf:hover {
+  border-color: var(--duo-b-border);
+}
+
+.mode-tag {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--subtle);
+}
+
+.mode-esquive .mode-tag,
+.mode-esquive .mode-cta {
+  color: var(--duo-a);
+}
+
+.mode-cf .mode-tag,
+.mode-cf .mode-cta {
+  color: var(--duo-b);
+}
+
+.mode-card h2 {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.mode-card p {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--muted);
+  flex: 1;
+}
+
+.mode-cta {
+  margin-top: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.back-row {
+  margin-bottom: 10px;
+}
+
+.cf-title {
+  background: linear-gradient(120deg, var(--duo-b) 0%, #f1f5f9 65%, var(--duo-a) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.cf-code {
+  color: var(--duo-b);
+}
+
+.btn-cf {
+  background: linear-gradient(135deg, var(--duo-b) 0%, #f2a195 100%);
+  color: #1c0f0d;
+}
+
+.btn-cf:hover:not(:disabled) {
+  background: linear-gradient(135deg, #f09a8e 0%, #f5b2a8 100%);
+}
+
+.cf-home-shell {
+  width: 100%;
+  max-width: 860px;
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: 16px;
+  align-items: start;
+}
+
+.cf-public-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-top: 12px;
+}
+
+.cf-public-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid var(--border-soft);
+  animation: dominoIn 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--i, 0) * 50ms);
+}
+
+.cf-public-meta strong {
+  display: block;
+  font-size: 13.5px;
+}
+
+.cf-public-meta span {
+  font-size: 12px;
+  color: var(--subtle);
+}
+
+/* Coup Fatal jeu */
+.cf-game-shell {
+  width: 100%;
+  max-width: 780px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.cf-players-strip {
+  border-radius: 18px;
+  padding: 12px 14px;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.cf-player-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 13px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid var(--border-soft);
+  font-size: 13px;
+}
+
+.cf-player-pill.is-active {
+  background: var(--duo-b-soft);
+  border-color: var(--duo-b-border);
+}
+
+.cf-player-pill.is-eliminated {
+  opacity: 0.38;
+  text-decoration: line-through;
+}
+
+.cf-player-pill .cf-stat {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--duo-a);
+}
+
+.cf-question-text {
+  font-size: clamp(20px, 3vw, 27px);
+  font-weight: 600;
+  line-height: 1.4;
+  max-width: 600px;
+  margin: 14px auto 20px;
+  letter-spacing: -0.01em;
+}
+
+.cf-buzzer-btn {
+  width: 152px;
+  height: 152px;
+  border-radius: 50%;
+  border: 2px solid var(--duo-b-border);
+  background: var(--duo-b-soft);
+  color: var(--danger-text);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  margin: 12px auto 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.12s ease, background 0.16s ease, border-color 0.16s ease;
+}
+
+.cf-buzzer-btn:hover:not(:disabled) {
+  background: rgba(236, 138, 125, 0.26);
+  transform: scale(1.03);
+}
+
+.cf-buzzer-btn:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.cf-buzzer-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.cf-answer-form {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  max-width: 460px;
+  margin: 0 auto 14px;
+}
+
+.cf-typing-box {
+  min-height: 24px;
+  font-size: 13px;
+  color: var(--subtle);
+  margin: 8px 0 12px;
+}
+
+.cf-answer-reveal {
+  display: inline-block;
+  padding: 8px 16px;
+  border-radius: 12px;
+  background: var(--duo-a-soft);
+  border: 1px solid var(--duo-a-border);
+  color: var(--duo-a);
+  font-size: 16px;
+  font-weight: 600;
+  margin: 12px auto 8px;
+}
+
+@media (max-width: 760px) {
+  .hub-grid,
+  .cf-home-shell {
+    grid-template-columns: 1fr;
+  }
+}

@@ -2,6 +2,7 @@ const express = require('express');
 const http = require('http');
 const path = require('path');
 const { WebSocketServer } = require('ws');
+const coupFatal = require('./coupfatal');
 
 const PORT = process.env.PORT || 3000;
 
@@ -43,7 +44,7 @@ const app = express();
 app.use(express.static(path.join(__dirname, 'public')));
 
 app.get('/health', (_req, res) => {
-  res.json({ ok: true, rooms: rooms.size });
+  res.json({ ok: true, rooms: rooms.size, cfRooms: coupFatal.getRoomCount() });
 });
 
 const server = http.createServer(app);
@@ -457,6 +458,7 @@ function leaveRoom(ws) {
 
 wss.on('connection', (ws) => {
   ws._meta = {};
+  ws._cfMeta = null;
 
   ws.on('message', (raw) => {
     let msg;
@@ -465,6 +467,8 @@ wss.on('connection', (ws) => {
     } catch {
       return;
     }
+
+    if (coupFatal.handleMessage(ws, msg, wss.clients)) return;
 
     if (msg.type === 'reconnect') {
       const code = String(msg.code || '').trim().toUpperCase();
@@ -655,6 +659,7 @@ wss.on('connection', (ws) => {
 
   ws.on('close', () => {
     disconnectSocket(ws);
+    coupFatal.disconnectCfSocket(ws);
   });
 });
 
