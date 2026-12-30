@@ -85,18 +85,12 @@
   const btnLeave = document.getElementById('btn-leave');
   const btnJoinA = document.getElementById('btn-join-a');
   const btnJoinB = document.getElementById('btn-join-b');
-  const btnAddBotA = document.getElementById('btn-add-bot-a');
-  const btnAddBotB = document.getElementById('btn-add-bot-b');
-  const btnRmBotA = document.getElementById('btn-rm-bot-a');
-  const btnRmBotB = document.getElementById('btn-rm-bot-b');
   const listTeamA = document.getElementById('list-team-a');
   const listTeamB = document.getElementById('list-team-b');
   const labelTeamA = document.getElementById('label-team-a');
   const labelTeamB = document.getElementById('label-team-b');
   const countTeamA = document.getElementById('count-team-a');
   const countTeamB = document.getElementById('count-team-b');
-  const botFootA = document.getElementById('bot-foot-a');
-  const botFootB = document.getElementById('bot-foot-b');
   const setBans = Array.from(document.querySelectorAll('#set-bans button'));
   const setTrapDuration = Array.from(document.querySelectorAll('#set-trap-duration button'));
   const setGuessDuration = Array.from(document.querySelectorAll('#set-guess-duration button'));
@@ -306,8 +300,6 @@
     const membersB = state.players.filter((p) => p.team === 'B');
     if (countTeamA) countTeamA.textContent = `${membersA.length} joueur${membersA.length > 1 ? 's' : ''}`;
     if (countTeamB) countTeamB.textContent = `${membersB.length} joueur${membersB.length > 1 ? 's' : ''}`;
-    if (botFootA) botFootA.classList.toggle('hidden', !host);
-    if (botFootB) botFootB.classList.toggle('hidden', !host);
 
     const membersKey = state.players.map((p) => `${p.id}:${p.team}:${p.connected}:${p.isHost}`).join('|');
     const shouldAnimateRows = membersKey !== lastLobbyMembersKey;
@@ -335,7 +327,6 @@
         tag.className = 'tag';
         if (!p.connected) tag.textContent = 'hors ligne';
         else if (p.isHost) tag.textContent = 'Hôte';
-        else if (p.isBot) tag.textContent = 'Bot';
         if (tag.textContent) li.appendChild(tag);
         el.appendChild(li);
       });
@@ -365,13 +356,6 @@
       b.disabled = !host;
     });
 
-    const hasBotA = state.players.some((p) => p.team === 'A' && p.isBot);
-    const hasBotB = state.players.some((p) => p.team === 'B' && p.isBot);
-    btnAddBotA.classList.toggle('hidden', !host);
-    btnAddBotB.classList.toggle('hidden', !host);
-    btnRmBotA.classList.toggle('hidden', !host || !hasBotA);
-    btnRmBotB.classList.toggle('hidden', !host || !hasBotB);
-
     const countA = state.players.filter((p) => p.team === 'A').length;
     const countB = state.players.filter((p) => p.team === 'B').length;
     const ready = countA >= 2 && countB >= 2;
@@ -379,7 +363,7 @@
     btnStart.classList.toggle('hidden', !host);
     btnStart.disabled = !ready;
     lobbyHint.textContent = !ready
-      ? 'Minimum 2 joueurs par équipe (humains ou bots).'
+      ? 'Minimum 2 joueurs par équipe.'
       : host
         ? 'Prêt à lancer la partie.'
         : "En attente du lancement par l'hôte.";
@@ -724,10 +708,6 @@
   btnGameLeave.addEventListener('click', doLeave);
   btnJoinA.addEventListener('click', () => send({ type: 'switch_team', team: 'A' }));
   btnJoinB.addEventListener('click', () => send({ type: 'switch_team', team: 'B' }));
-  btnAddBotA.addEventListener('click', () => send({ type: 'add_bot', team: 'A' }));
-  btnAddBotB.addEventListener('click', () => send({ type: 'add_bot', team: 'B' }));
-  btnRmBotA.addEventListener('click', () => send({ type: 'remove_bot', team: 'A' }));
-  btnRmBotB.addEventListener('click', () => send({ type: 'remove_bot', team: 'B' }));
   btnStart.addEventListener('click', () => send({ type: 'start_game' }));
   btnGameLobby.addEventListener('click', () => send({ type: 'back_to_lobby' }));
 

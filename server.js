@@ -39,8 +39,6 @@ const RANDOM_TRAP_WORDS = [
   'sport', 'ballon', 'livre', 'film', 'photo', 'ecran', 'telephone', 'sac', 'boite', 'lit',
 ];
 
-const BOT_NAMES = ['Bot Alpha', 'Bot Bêta', 'Bot Gamma', 'Bot Delta', 'Bot Nova', 'Bot Echo', 'Bot Sol', 'Bot Luna'];
-
 const app = express();
 app.use(express.static(path.join(__dirname, 'public')));
 
@@ -139,7 +137,6 @@ function createRoom(hostPlayer) {
     roundOutcome: null,
     history: [],
     tickInterval: null,
-    botTimeout: null,
     cleanupTimeout: null,
   };
   rooms.set(code, room);
@@ -160,8 +157,7 @@ function buildStateForPlayer(room, player) {
     id: p.id,
     name: p.name,
     team: p.team,
-    isBot: !!p.isBot,
-    connected: p.isBot ? true : p.connected !== false,
+    connected: p.connected !== false,
     isHost: p.id === room.hostId,
     isSpeaker: p.id === room.speakerId && room.phase !== 'LOBBY' && room.phase !== 'GAME_OVER',
   }));
@@ -223,10 +219,6 @@ function stopTimers(room) {
     clearInterval(room.tickInterval);
     room.tickInterval = null;
   }
-  if (room.botTimeout) {
-    clearTimeout(room.botTimeout);
-    room.botTimeout = null;
-  }
 }
 
 function startPhaseTimer(room, durationSeconds, onExpire) {
@@ -266,10 +258,6 @@ function autoCompleteBannedWords(room) {
 
 function enterGuessPhase(room) {
   if (room.phase !== 'TRAP_PHASE') return;
-  if (room.botTimeout) {
-    clearTimeout(room.botTimeout);
-    room.botTimeout = null;
-  }
   if (room.bannedWords.length === 0) {
     autoCompleteBannedWords(room);
   }
@@ -278,37 +266,6 @@ function enterGuessPhase(room) {
     endRound(room, { winnerTeam: null, reason: 'timeout' });
   });
   broadcastState(room);
-}
-
-function scheduleBotTraps(room) {
-  const oppTeam = room.activeTeam === 'A' ? 'B' : 'A';
-  const oppPlayers = getTeamPlayers(room, oppTeam);
-  const onlyBots = oppPlayers.length > 0 && oppPlayers.every((p) => p.isBot);
-  if (!onlyBots) return;
-
-  const step = () => {
-    if (room.phase !== 'TRAP_PHASE') return;
-    if (room.bannedWords.length >= room.settings.banCount) {
-      room.botTimeout = setTimeout(() => {
-        if (room.phase === 'TRAP_PHASE') enterGuessPhase(room);
-      }, 600);
-      return;
-    }
-    const normTarget = normalizeTrapWord(room.targetWord);
-    const pool = RANDOM_TRAP_WORDS.filter(
-      (w) => w !== normTarget && !room.bannedWords.includes(w)
-    );
-    if (pool.length === 0) {
-      enterGuessPhase(room);
-      return;
-    }
-    const pick = pool[Math.floor(Math.random() * pool.length)];
-    room.bannedWords.push(pick);
-    broadcastState(room);
-    room.botTimeout = setTimeout(step, 520);
-  };
-
-  room.botTimeout = setTimeout(step, 600);
 }
 
 function shuffleArray(arr) {
@@ -348,7 +305,7 @@ function startTrapPhase(room, forceSwapTeam = false) {
   const countA = getTeamPlayers(room, 'A').length;
   const countB = getTeamPlayers(room, 'B').length;
   if (countA < 2 || countB < 2) {
-    return { error: 'Il faut au moins 2 joueurs par équipe (humains ou bots).' };
+    return { error: 'Il faut au moins 2 joueurs par équipe.' };
   }
 
   if (forceSwapTeam) {
@@ -375,7 +332,6 @@ function startTrapPhase(room, forceSwapTeam = false) {
   });
 
   broadcastState(room);
-  scheduleBotTraps(room);
   return { ok: true };
 }
 
@@ -435,8 +391,8 @@ function resetToLobby(room) {
 }
 
 function scheduleRoomCleanupIfEmpty(room) {
-  const connectedHumans = Array.from(room.players.values()).filter((p) => !p.isBot && p.connected !== false);
-  if (connectedHumans.length > 0) {
+  const connected = Array.from(room.players.values()).filter((p) => p.connected !== false);
+  if (connected.length > 0) {
     if (room.cleanupTimeout) {
       clearTimeout(room.cleanupTimeout);
       room.cleanupTimeout = null;
@@ -475,8 +431,8 @@ function leaveRoom(ws) {
   if (!room) return;
 
   room.players.delete(playerId);
-  const humans = Array.from(room.players.values()).filter((p) => !p.isBot);
-  if (humans.length === 0) {
+  const remaining = Array.from(room.players.values());
+  if (remaining.length === 0) {
     if (room.cleanupTimeout) clearTimeout(room.cleanupTimeout);
     stopTimers(room);
     rooms.delete(roomCode);
@@ -484,7 +440,7 @@ function leaveRoom(ws) {
   }
 
   if (room.hostId === playerId) {
-    const nextHost = humans.find((h) => h.connected !== false) || humans[0];
+    const nextHost = remaining.find((p) => p.connected !== false) || remaining[0];
     room.hostId = nextHost.id;
   }
 
@@ -518,7 +474,7 @@ wss.on('connection', (ws) => {
         send(ws, { type: 'session_invalid' });
         return;
       }
-      const existing = Array.from(room.players.values()).find((p) => !p.isBot && p.token === token);
+      const existing = Array.from(room.players.values()).find((p) => p.token === token);
       if (!existing) {
         send(ws, { type: 'session_invalid' });
         return;
@@ -542,7 +498,7 @@ wss.on('connection', (ws) => {
       leaveRoom(ws);
       const id = makeId('p');
       const token = makeId('tok');
-      const player = { id, token, name: sanitizeName(msg.name), team: 'A', isBot: false, connected: true, ws };
+      const player = { id, token, name: sanitizeName(msg.name), team: 'A', connected: true, ws };
       const room = createRoom(player);
       ws._meta = { roomCode: room.code, playerId: id };
       send(ws, { type: 'joined', code: room.code, playerId: id, token });
@@ -565,7 +521,7 @@ wss.on('connection', (ws) => {
       const id = makeId('p');
       const token = makeId('tok');
       const team = pickBalancedTeam(room);
-      const player = { id, token, name: sanitizeName(msg.name), team, isBot: false, connected: true, ws };
+      const player = { id, token, name: sanitizeName(msg.name), team, connected: true, ws };
       room.players.set(id, player);
       ws._meta = { roomCode: room.code, playerId: id };
       send(ws, { type: 'joined', code: room.code, playerId: id, token });
@@ -592,32 +548,6 @@ wss.on('connection', (ws) => {
       const targetTeam = msg.team === 'A' || msg.team === 'B' ? msg.team : player.team === 'A' ? 'B' : 'A';
       player.team = targetTeam;
       broadcastState(room);
-      return;
-    }
-
-    if (msg.type === 'add_bot' && isHost && room.phase === 'LOBBY') {
-      if (room.players.size >= 16) {
-        send(ws, { type: 'toast', message: 'Ce salon est complet (16 joueurs max).' });
-        return;
-      }
-      const team = msg.team === 'A' || msg.team === 'B' ? msg.team : pickBalancedTeam(room);
-      const used = new Set(Array.from(room.players.values()).map((p) => p.name));
-      const botName = BOT_NAMES.find((n) => !used.has(n)) || `Bot ${Math.floor(Math.random() * 90 + 10)}`;
-      const botId = makeId('bot');
-      room.players.set(botId, { id: botId, name: botName, team, isBot: true, ws: null });
-      broadcastState(room);
-      return;
-    }
-
-    if (msg.type === 'remove_bot' && isHost && room.phase === 'LOBBY') {
-      const team = msg.team === 'A' || msg.team === 'B' ? msg.team : null;
-      const bot = Array.from(room.players.values())
-        .reverse()
-        .find((p) => p.isBot && (!team || p.team === team));
-      if (bot) {
-        room.players.delete(bot.id);
-        broadcastState(room);
-      }
       return;
     }
 
