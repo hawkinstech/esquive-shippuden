@@ -1479,3 +1479,189 @@ input[type="text"]:focus {
     grid-template-columns: 1fr;
   }
 }
+
+/* =========================================================
+   PERSONNAGE GUIDE PNG + BULLE DE DIALOGUE INTERACTIVE
+   ========================================================= */
+
+.guide-widget {
+  position: fixed;
+  right: 18px;
+  bottom: 0;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  pointer-events: none;
+  user-select: none;
+  transition: opacity 0.25s ease, transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.guide-widget.is-hidden {
+  opacity: 0;
+  transform: translateY(28px);
+  pointer-events: none;
+}
+
+.guide-sprite {
+  width: clamp(165px, 16vw, 240px);
+  height: auto;
+  display: block;
+  object-fit: contain;
+  pointer-events: auto;
+  cursor: help;
+  mix-blend-mode: lighten;
+  opacity: 0.78;
+  -webkit-mask-image: radial-gradient(ellipse 88% 92% at 55% 58%, black 60%, transparent 100%);
+  mask-image: radial-gradient(ellipse 88% 92% at 55% 58%, black 60%, transparent 100%);
+  transform-origin: bottom center;
+  animation: guideFloat 5.6s ease-in-out infinite;
+  transition: opacity 0.2s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.guide-sprite:hover {
+  opacity: 0.94;
+}
+
+.guide-sprite.is-swapping {
+  opacity: 0;
+  transform: translateY(8px) scale(0.96);
+}
+
+.guide-sprite.is-missing {
+  display: none;
+}
+
+.guide-widget.is-reacting .guide-sprite {
+  animation: guideFloat 5.6s ease-in-out infinite, guideNod 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes guideFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+@keyframes guideNod {
+  0% { transform: translateY(0) scale(1); }
+  45% { transform: translateY(-6px) scale(1.025); }
+  100% { transform: translateY(0) scale(1); }
+}
+
+.guide-bubble {
+  position: relative;
+  max-width: 260px;
+  padding: 12px 15px;
+  margin-right: 18px;
+  margin-bottom: 10px;
+  border-radius: 16px;
+  pointer-events: auto;
+  opacity: 0;
+  transform: translateY(10px) scale(0.95);
+  transition: opacity 0.2s ease, transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease;
+}
+
+.guide-bubble.is-visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.guide-bubble::after {
+  content: '';
+  position: absolute;
+  right: 36px;
+  bottom: -6px;
+  width: 11px;
+  height: 11px;
+  background: rgba(15, 20, 29, 0.85);
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  transform: rotate(45deg);
+}
+
+.guide-widget[data-accent="a"] .guide-bubble {
+  border-color: var(--duo-a-border);
+}
+
+.guide-widget[data-accent="a"] .guide-name {
+  color: var(--duo-a);
+}
+
+.guide-widget[data-accent="b"] .guide-bubble {
+  border-color: var(--duo-b-border);
+}
+
+.guide-widget[data-accent="b"] .guide-name {
+  color: var(--duo-b);
+}
+
+.guide-bubble-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.guide-name {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+.guide-close {
+  background: none;
+  border: none;
+  color: var(--subtle);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 2px;
+}
+
+.guide-close:hover {
+  color: var(--text);
+}
+
+.guide-bubble p {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.guide-toggle {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 6;
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+
+.guide-toggle:hover {
+  color: var(--text);
+  border-color: rgba(255, 255, 255, 0.28);
+  transform: translateY(-1px);
+}
+
+@media (max-width: 1120px) {
+  .guide-sprite {
+    width: 135px;
+  }
+  .guide-bubble {
+    max-width: 220px;
+    margin-right: 10px;
+  }
+}
+
+@media (max-width: 820px) {
+  .guide-widget,
+  .guide-toggle {
+    display: none;
+  }
+}

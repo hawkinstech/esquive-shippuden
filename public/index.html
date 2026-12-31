@@ -382,9 +382,23 @@
     </section>
   </main>
 
+  <!-- Personnage guide interactif (modifiable dans public/assets/ et public/guide.js) -->
+  <div id="guide-widget" class="guide-widget" data-accent="a" aria-live="polite">
+    <div id="guide-bubble" class="glass guide-bubble">
+      <div class="guide-bubble-head">
+        <span id="guide-name" class="guide-name">Guide</span>
+        <button id="guide-hide" class="guide-close" type="button" title="Masquer le personnage">×</button>
+      </div>
+      <p id="guide-text">Passe la souris sur un bouton pour que je t’explique.</p>
+    </div>
+    <img id="guide-sprite" class="guide-sprite" src="assets/guide-esquive.png" alt="Guide" />
+  </div>
+  <button id="guide-toggle" class="glass guide-toggle hidden" type="button" title="Afficher le guide">Guide</button>
+
   <div id="toast" class="toast hidden"></div>
 
   <script src="client.js"></script>
   <script src="coupfatal.js"></script>
+  <script src="guide.js"></script>
 </body>
 </html>
