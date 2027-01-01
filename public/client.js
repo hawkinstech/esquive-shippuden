@@ -24,7 +24,7 @@
         vx: (Math.random() - 0.5) * 0.24,
         vy: (Math.random() - 0.5) * 0.24,
         r: 1.2 + Math.random() * 1.8,
-        tint: i % 2 === 0 ? '94, 196, 212' : '236, 138, 125',
+        tint: i % 3 === 0 ? '52, 211, 153' : i % 3 === 1 ? '245, 185, 66' : '167, 139, 250',
       });
     }
 
@@ -75,7 +75,6 @@
   const hubOpenEsquive = document.getElementById('hub-open-esquive');
   const btnEsquiveBackHub = document.getElementById('btn-esquive-back-hub');
 
-  const inputName = document.getElementById('input-name');
   const inputCode = document.getElementById('input-code');
   const homeError = document.getElementById('home-error');
   const resumeBanner = document.getElementById('resume-banner');
@@ -103,6 +102,7 @@
   const lobbyError = document.getElementById('lobby-error');
   const lobbyHint = document.getElementById('lobby-hint');
   const btnStart = document.getElementById('btn-start');
+  const btnShuffleTeams = document.getElementById('btn-shuffle-teams');
 
   const sbTeamA = document.getElementById('sb-team-a');
   const sbTeamB = document.getElementById('sb-team-b');
@@ -153,8 +153,6 @@
     resumeBanner.classList.add('hidden');
   }
 
-  inputName.value = localStorage.getItem('esquive_name') || '';
-
   const urlParams = new URLSearchParams(window.location.search);
   const urlRoom = urlParams.get('room');
   const urlCf = urlParams.get('cf');
@@ -164,8 +162,10 @@
   }
 
   function showScreen(name) {
+    const target = screens[name];
+    if (!target || target.classList.contains('active')) return;
     document.querySelectorAll('.screen').forEach((s) => s.classList.remove('active'));
-    if (screens[name]) screens[name].classList.add('active');
+    target.classList.add('active');
   }
 
   function showToast(text) {
@@ -203,10 +203,12 @@
     }
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
     ws = new WebSocket(`${proto}://${location.host}`);
+    if (window.registerGameSocket) window.registerGameSocket(ws);
 
     ws.onopen = onOpen;
     ws.onmessage = (event) => {
       const msg = JSON.parse(event.data);
+      if (window.adminState?.handleMessage(msg)) return;
       if (msg.type === 'error') {
         if (screens.lobby.classList.contains('active')) {
           lobbyError.textContent = msg.message;
@@ -237,6 +239,7 @@
       }
       if (msg.type === 'state') {
         state = msg;
+        window.uxHelpers?.notifyRosterDiff(`esq_${state.code}`, state.players, state.myId);
         renderState();
       }
     };
@@ -310,7 +313,7 @@
     if (countTeamA) countTeamA.textContent = `${membersA.length} joueur${membersA.length > 1 ? 's' : ''}`;
     if (countTeamB) countTeamB.textContent = `${membersB.length} joueur${membersB.length > 1 ? 's' : ''}`;
 
-    const membersKey = state.players.map((p) => `${p.id}:${p.team}:${p.connected}:${p.isHost}`).join('|');
+    const membersKey = state.players.map((p) => `${p.id}:${p.team}:${p.avatar}:${p.connected}:${p.isHost}`).join('|');
     const shouldAnimateRows = membersKey !== lastLobbyMembersKey;
     lastLobbyMembersKey = membersKey;
 
@@ -330,11 +333,17 @@
         li.style.setProperty('--i', shouldAnimateRows ? idx : 0);
         if (!shouldAnimateRows) li.style.animation = 'none';
         const name = document.createElement('span');
-        name.textContent = p.name + (p.id === state.myId ? ' (vous)' : '');
+        name.className = 'name-with-avatar';
+        if (window.uxHelpers) name.appendChild(window.uxHelpers.createPresenceDot(p.connected));
+        if (window.avatarSystem) name.appendChild(window.avatarSystem.createEl(p.avatar, 24));
+        const txt = document.createElement('span');
+        txt.textContent = p.name + (p.id === state.myId ? ' (vous)' : '');
+        name.appendChild(txt);
         li.appendChild(name);
         const tag = document.createElement('span');
         tag.className = 'tag';
         if (!p.connected) tag.textContent = 'hors ligne';
+        else if (p.isBot) tag.textContent = 'Bot';
         else if (p.isHost) tag.textContent = 'Hôte';
         if (tag.textContent) li.appendChild(tag);
         el.appendChild(li);
@@ -371,6 +380,9 @@
 
     btnStart.classList.toggle('hidden', !host);
     btnStart.disabled = !ready;
+    if (btnShuffleTeams) {
+      btnShuffleTeams.classList.toggle('hidden', !host || state.players.length < 2);
+    }
     lobbyHint.textContent = !ready
       ? 'Minimum 2 joueurs par équipe.'
       : host
@@ -670,7 +682,10 @@
   }
 
   if (hubOpenEsquive) {
-    hubOpenEsquive.addEventListener('click', () => showScreen('home'));
+    hubOpenEsquive.addEventListener('click', () => {
+      if (window.uxHelpers && !window.uxHelpers.requireName()) return;
+      showScreen('home');
+    });
   }
   if (btnEsquiveBackHub) {
     btnEsquiveBackHub.addEventListener('click', () => {
@@ -687,21 +702,21 @@
 
   // Events UI
   btnCreate.addEventListener('click', () => {
-    const name = inputName.value.trim();
-    localStorage.setItem('esquive_name', name);
-    connect(() => send({ type: 'create_room', name }));
+    const name = window.uxHelpers ? window.uxHelpers.requireName(homeError) : (localStorage.getItem('esquive_name') || '').trim();
+    if (!name) return;
+    connect(() => send({ type: 'create_room', name, avatar: window.avatarSystem?.get() }));
   });
 
   btnJoin.addEventListener('click', () => {
+    const name = window.uxHelpers ? window.uxHelpers.requireName(homeError) : (localStorage.getItem('esquive_name') || '').trim();
+    if (!name) return;
     const code = inputCode.value.trim().toUpperCase();
     if (code.length < 4) {
       homeError.textContent = 'Entrez un code à 4 caractères.';
       homeError.classList.remove('hidden');
       return;
     }
-    const name = inputName.value.trim();
-    localStorage.setItem('esquive_name', name);
-    connect(() => send({ type: 'join_room', code, name }));
+    connect(() => send({ type: 'join_room', code, name, avatar: window.avatarSystem?.get() }));
   });
 
   inputCode.addEventListener('keydown', (e) => {
@@ -716,6 +731,7 @@
   });
 
   function doLeave() {
+    if (state) window.uxHelpers?.clearRosterCache(`esq_${state.code}`);
     send({ type: 'leave_room' });
     clearSession();
     state = null;
@@ -727,6 +743,11 @@
   btnGameLeave.addEventListener('click', doLeave);
   btnJoinA.addEventListener('click', () => send({ type: 'switch_team', team: 'A' }));
   btnJoinB.addEventListener('click', () => send({ type: 'switch_team', team: 'B' }));
+  btnShuffleTeams?.addEventListener('click', () => send({ type: 'randomize_teams' }));
+  document.getElementById('btn-add-bot-a')?.addEventListener('click', () => send({ type: 'add_bot', team: 'A' }));
+  document.getElementById('btn-rm-bot-a')?.addEventListener('click', () => send({ type: 'remove_bot', team: 'A' }));
+  document.getElementById('btn-add-bot-b')?.addEventListener('click', () => send({ type: 'add_bot', team: 'B' }));
+  document.getElementById('btn-rm-bot-b')?.addEventListener('click', () => send({ type: 'remove_bot', team: 'B' }));
   btnStart.addEventListener('click', () => send({ type: 'start_game' }));
   btnGameLobby.addEventListener('click', () => send({ type: 'back_to_lobby' }));
 
@@ -735,4 +756,15 @@
   setGuessDuration.forEach((b) => b.addEventListener('click', () => isHost() && send({ type: 'update_settings', guessDuration: Number(b.dataset.val) })));
   setTarget.forEach((b) => b.addEventListener('click', () => isHost() && send({ type: 'update_settings', targetScore: Number(b.dataset.val) })));
   setTrapMode.forEach((b) => b.addEventListener('click', () => isHost() && send({ type: 'update_settings', trapScoreMode: b.dataset.val })));
+
+  // Raccourci clavier Esquive : Espace pour buzzer vite (équipe adverse en GUESS_PHASE)
+  document.addEventListener('keydown', (e) => {
+    if (e.code !== 'Space') return;
+    if (!screens.game.classList.contains('active') || !state) return;
+    if (state.phase !== 'GUESS_PHASE' || state.myRole !== 'trap') return;
+    const tag = document.activeElement?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    e.preventDefault();
+    send({ type: 'buzz' });
+  });
 })();

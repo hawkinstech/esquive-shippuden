@@ -3,11 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Esquive & Coup Fatal</title>
+  <title>Esquive · Coup Fatal · Codenames</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="studio.css" />
 </head>
 <body>
   <!-- Arrière-plan animé subtil -->
@@ -20,16 +21,38 @@
   </div>
 
   <main class="app">
-    <!-- HUB PRINCIPAL (2 MODES DE JEU) -->
+    <!-- HUB PRINCIPAL (3 MODES DE JEU) -->
     <section id="screen-hub" class="screen active">
       <div class="hub-shell">
         <header class="hub-header stagger-item" data-dir="left" style="--i:0">
           <p class="eyebrow">Arcade multijoueur en ligne</p>
           <h1>Choisissez un jeu</h1>
-          <p class="lead">Deux modes indépendants, en temps réel avec vos amis.</p>
+          <p class="lead">Trois modes indépendants, en temps réel avec vos amis.</p>
         </header>
 
-        <div class="hub-grid">
+        <!-- Profil global + code de salon universel -->
+        <div class="glass hub-quick-bar stagger-item" data-dir="right" style="--i:1">
+          <div class="hub-profile-group">
+            <button type="button" id="hub-avatar-btn" class="hub-avatar-btn" title="Changer d’avatar"></button>
+            <div class="hub-name-wrap">
+              <label for="hub-input-name">Votre pseudo</label>
+              <input id="hub-input-name" type="text" maxlength="18" placeholder="Ex : Camille" autocomplete="off" />
+            </div>
+          </div>
+
+          <div class="hub-quick-divider" aria-hidden="true"></div>
+
+          <form id="hub-join-form" class="hub-join-group">
+            <label for="hub-input-code">Rejoindre un salon</label>
+            <div class="hub-join-row">
+              <input id="hub-input-code" type="text" maxlength="4" placeholder="CODE" autocomplete="off" />
+              <button type="submit" id="hub-btn-join" class="btn btn-secondary btn-sm">Rejoindre</button>
+            </div>
+          </form>
+        </div>
+        <div id="hub-join-error" class="alert hidden" style="max-width: 680px; margin: -12px auto 0;"></div>
+
+        <div class="hub-grid hub-grid-3">
           <button type="button" id="hub-open-esquive" class="glass mode-card mode-esquive stagger-item" data-dir="left" style="--i:1">
             <span class="mode-tag">2 équipes · Oral</span>
             <h2>Esquive</h2>
@@ -39,13 +62,22 @@
             <span class="mode-cta">Jouer à Esquive →</span>
           </button>
 
-          <button type="button" id="hub-open-cf" class="glass mode-card mode-cf stagger-item" data-dir="right" style="--i:2">
+          <button type="button" id="hub-open-cf" class="glass mode-card mode-cf stagger-item" data-dir="left" style="--i:2">
             <span class="mode-tag">Quiz · Temps réel</span>
             <h2>Coup Fatal</h2>
             <p>
               Affrontez-vous sur des centaines de questions en mode Classique, course au Buzzer ou Présentateur.
             </p>
             <span class="mode-cta">Jouer à Coup Fatal →</span>
+          </button>
+
+          <button type="button" id="hub-open-cn" class="glass mode-card mode-cn stagger-item" data-dir="right" style="--i:3">
+            <span class="mode-tag">Anime & Manga · 5×5</span>
+            <h2>Codenames</h2>
+            <p>
+              Faites deviner les cartes anime de votre équipe en un seul mot-indice — sans jamais toucher l’Assassin.
+            </p>
+            <span class="mode-cta">Jouer à Codenames →</span>
           </button>
         </div>
       </div>
@@ -65,11 +97,6 @@
             L'équipe adverse a secrètement interdit plusieurs indices.
           </p>
         </header>
-
-        <div class="form-block">
-          <label for="input-name">Votre pseudo</label>
-          <input id="input-name" type="text" maxlength="18" placeholder="Ex : Camille" autocomplete="off" />
-        </div>
 
         <div id="resume-banner" class="resume-banner hidden">
           <div>
@@ -111,7 +138,10 @@
               <button id="btn-copy" class="btn btn-ghost btn-sm">Copier le lien</button>
             </div>
           </div>
-          <button id="btn-leave" class="btn btn-ghost btn-sm">Quitter</button>
+          <div class="lobby-header-actions">
+            <button type="button" class="btn btn-ghost btn-sm btn-rules" data-rules="esquive" title="Règles rapides">?</button>
+            <button id="btn-leave" class="btn btn-ghost btn-sm">Quitter</button>
+          </div>
         </header>
 
         <div class="lobby-layout">
@@ -126,6 +156,10 @@
                 <button class="btn btn-ghost btn-xs" id="btn-join-a">Rejoindre</button>
               </div>
               <ul id="list-team-a" class="player-list"></ul>
+              <div class="team-panel-foot admin-only hidden">
+                <button class="btn btn-ghost btn-xs" id="btn-add-bot-a">+ Bot</button>
+                <button class="btn btn-ghost btn-xs" id="btn-rm-bot-a">− Bot</button>
+              </div>
             </div>
 
             <div class="glass team-panel stagger-item" data-dir="left" style="--i:2">
@@ -137,6 +171,10 @@
                 <button class="btn btn-ghost btn-xs" id="btn-join-b">Rejoindre</button>
               </div>
               <ul id="list-team-b" class="player-list"></ul>
+              <div class="team-panel-foot admin-only hidden">
+                <button class="btn btn-ghost btn-xs" id="btn-add-bot-b">+ Bot</button>
+                <button class="btn btn-ghost btn-xs" id="btn-rm-bot-b">− Bot</button>
+              </div>
             </div>
           </div>
 
@@ -199,6 +237,7 @@
 
             <div class="sidebar-footer">
               <p id="lobby-hint" class="muted small">En attente de l'hôte...</p>
+              <button id="btn-shuffle-teams" class="btn btn-secondary btn-sm btn-full hidden">Équipes au hasard</button>
               <button id="btn-start" class="btn btn-primary btn-full btn-action hidden">Lancer la partie</button>
             </div>
           </aside>
@@ -236,6 +275,7 @@
         <div class="game-bottom-bar">
           <span class="muted small">Salon <strong id="hud-code">----</strong></span>
           <div class="game-bottom-actions">
+            <button type="button" class="btn btn-ghost btn-xs btn-rules" data-rules="esquive" title="Règles rapides">?</button>
             <button id="btn-game-lobby" class="btn btn-ghost btn-xs hidden">Retour au salon</button>
             <button id="btn-game-leave" class="btn btn-ghost btn-xs">Quitter</button>
           </div>
@@ -262,11 +302,6 @@
             <h1 class="cf-title">Coup Fatal</h1>
             <p class="lead">Choisissez votre style de quiz et créez un salon ou rejoignez une partie.</p>
           </header>
-
-          <div class="form-block">
-            <label for="cf-input-name">Votre pseudo</label>
-            <input id="cf-input-name" type="text" maxlength="18" placeholder="Ex : Lucas" autocomplete="off" />
-          </div>
 
           <div id="cf-resume-banner" class="resume-banner hidden">
             <div>
@@ -306,7 +341,10 @@
               <button id="cf-btn-copy" class="btn btn-ghost btn-sm">Copier le lien</button>
             </div>
           </div>
-          <button id="cf-btn-leave" class="btn btn-ghost btn-sm">Quitter</button>
+          <div class="lobby-header-actions">
+            <button type="button" class="btn btn-ghost btn-sm btn-rules" data-rules="coupfatal" title="Règles rapides">?</button>
+            <button id="cf-btn-leave" class="btn btn-ghost btn-sm">Quitter</button>
+          </div>
         </header>
 
         <div class="lobby-layout">
@@ -318,6 +356,10 @@
               </div>
             </div>
             <ul id="cf-lobby-players" class="player-list"></ul>
+            <div class="team-panel-foot admin-only hidden">
+              <button class="btn btn-ghost btn-xs" id="cf-btn-add-bot">+ Bot</button>
+              <button class="btn btn-ghost btn-xs" id="cf-btn-rm-bot">− Bot</button>
+            </div>
           </div>
 
           <aside class="glass lobby-sidebar stagger-item" data-dir="right" style="--i:2">
@@ -348,6 +390,15 @@
                   <button data-val="false">Privé</button>
                 </div>
               </div>
+              <div class="setting-row">
+                <label>Difficulté des questions</label>
+                <div class="cf-diff-grid" id="cf-set-diff">
+                  <label class="cf-diff-check"><input type="checkbox" value="Facile" checked /><span>Facile</span></label>
+                  <label class="cf-diff-check"><input type="checkbox" value="Moyen" checked /><span>Moyen</span></label>
+                  <label class="cf-diff-check"><input type="checkbox" value="Difficile" checked /><span>Difficile</span></label>
+                  <label class="cf-diff-check"><input type="checkbox" value="Expert" checked /><span>Expert</span></label>
+                </div>
+              </div>
             </div>
 
             <div id="cf-lobby-error" class="alert hidden"></div>
@@ -373,6 +424,7 @@
         <div class="game-bottom-bar">
           <span class="muted small">Coup Fatal · Salon <strong id="cf-hud-code">----</strong></span>
           <div class="game-bottom-actions">
+            <button type="button" class="btn btn-ghost btn-xs btn-rules" data-rules="coupfatal" title="Règles rapides">?</button>
             <button id="cf-btn-pause" class="btn btn-ghost btn-xs hidden">Pause</button>
             <button id="cf-btn-game-lobby" class="btn btn-ghost btn-xs hidden">Salon</button>
             <button id="cf-btn-game-leave" class="btn btn-ghost btn-xs">Quitter</button>
@@ -380,25 +432,268 @@
         </div>
       </div>
     </section>
+
+    <!-- ==============================
+         CODENAMES ANIME — ACCUEIL
+         ============================== -->
+    <section id="screen-cn-home" class="screen">
+      <div class="glass card home-card stagger-item" data-dir="left" style="--i:0">
+        <div class="back-row">
+          <button type="button" id="btn-cn-back-hub" class="btn btn-ghost btn-xs">← Modes</button>
+        </div>
+        <header class="home-header">
+          <p class="eyebrow">Édition Anime & Manga</p>
+          <h1 class="cn-title">Codenames</h1>
+          <p class="lead">
+            2 équipes, 25 cartes cultes, 1 Maître-Espion par camp et 1 Assassin à éviter absolument.
+          </p>
+        </header>
+
+        <div id="cn-resume-banner" class="resume-banner hidden">
+          <div>
+            <strong>Partie en cours</strong>
+            <span id="cn-resume-info" class="muted small">Salon ----</span>
+          </div>
+          <button id="cn-btn-resume" class="btn btn-secondary btn-sm">Reprendre</button>
+        </div>
+
+        <div id="cn-home-error" class="alert hidden"></div>
+
+        <div class="home-actions">
+          <button id="cn-btn-create" class="btn btn-cn btn-full btn-action">Créer un salon</button>
+          <div class="separator"><span>ou</span></div>
+          <div class="join-row">
+            <input id="cn-input-code" type="text" maxlength="4" placeholder="CODE" autocomplete="off" />
+            <button id="cn-btn-join" class="btn btn-secondary btn-action">Rejoindre</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CODENAMES ANIME — SALON -->
+    <section id="screen-cn-lobby" class="screen">
+      <div class="lobby-shell">
+        <header class="glass lobby-topbar stagger-item" data-dir="left" style="--i:0">
+          <div class="lobby-title-group">
+            <span class="eyebrow">Codenames Anime · Salon</span>
+            <div class="code-row">
+              <strong id="cn-lobby-code" class="room-code cn-code">----</strong>
+              <button id="cn-btn-copy" class="btn btn-ghost btn-sm">Copier le lien</button>
+            </div>
+          </div>
+          <div class="lobby-header-actions">
+            <button type="button" class="btn btn-ghost btn-sm btn-rules" data-rules="codenames" title="Règles rapides">?</button>
+            <button id="cn-btn-leave" class="btn btn-ghost btn-sm">Quitter</button>
+          </div>
+        </header>
+
+        <div class="lobby-layout">
+          <div class="lobby-teams">
+            <div class="glass team-panel stagger-item" data-dir="left" style="--i:1">
+              <div class="team-panel-head">
+                <div>
+                  <span class="team-name">Équipe A</span>
+                  <span class="team-count" id="cn-count-a">0 joueur</span>
+                </div>
+                <div class="team-actions">
+                  <button class="btn btn-ghost btn-xs" id="cn-join-a-spy">Espion</button>
+                  <button class="btn btn-ghost btn-xs" id="cn-join-a-agent">Agent</button>
+                </div>
+              </div>
+
+              <div class="cn-drop-zone" data-team="A" data-role="spymaster">
+                <span class="cn-zone-label">Maître-Espion</span>
+                <ul id="cn-list-a-spy" class="player-list cn-zone-list"></ul>
+              </div>
+
+              <div class="cn-drop-zone" data-team="A" data-role="agent">
+                <span class="cn-zone-label">Agents</span>
+                <ul id="cn-list-a-agent" class="player-list cn-zone-list"></ul>
+              </div>
+
+              <div class="team-panel-foot admin-only hidden">
+                <button class="btn btn-ghost btn-xs" id="cn-btn-add-bot-a">+ Bot</button>
+                <button class="btn btn-ghost btn-xs" id="cn-btn-rm-bot-a">− Bot</button>
+              </div>
+            </div>
+
+            <div class="glass team-panel stagger-item" data-dir="left" style="--i:2">
+              <div class="team-panel-head">
+                <div>
+                  <span class="team-name">Équipe B</span>
+                  <span class="team-count" id="cn-count-b">0 joueur</span>
+                </div>
+                <div class="team-actions">
+                  <button class="btn btn-ghost btn-xs" id="cn-join-b-spy">Espion</button>
+                  <button class="btn btn-ghost btn-xs" id="cn-join-b-agent">Agent</button>
+                </div>
+              </div>
+
+              <div class="cn-drop-zone" data-team="B" data-role="spymaster">
+                <span class="cn-zone-label">Maître-Espion</span>
+                <ul id="cn-list-b-spy" class="player-list cn-zone-list"></ul>
+              </div>
+
+              <div class="cn-drop-zone" data-team="B" data-role="agent">
+                <span class="cn-zone-label">Agents</span>
+                <ul id="cn-list-b-agent" class="player-list cn-zone-list"></ul>
+              </div>
+
+              <div class="team-panel-foot admin-only hidden">
+                <button class="btn btn-ghost btn-xs" id="cn-btn-add-bot-b">+ Bot</button>
+                <button class="btn btn-ghost btn-xs" id="cn-btn-rm-bot-b">− Bot</button>
+              </div>
+            </div>
+          </div>
+
+          <aside class="glass lobby-sidebar stagger-item" data-dir="right" style="--i:3">
+            <span class="eyebrow">Règles rapides</span>
+            <div class="rules-brief" style="margin-top: 4px; padding-top: 0; border-top: none;">
+              <div><span>1</span> Chaque équipe choisit 1 Maître-Espion et des Agents.</div>
+              <div><span>2</span> L’Espion voit la grille secrète et donne 1 mot + 1 chiffre.</div>
+              <div><span>3</span> Trouvez toutes vos cartes avant l’autre équipe, sans toucher l’Assassin.</div>
+            </div>
+            <div id="cn-lobby-error" class="alert hidden"></div>
+            <div class="sidebar-footer">
+              <p id="cn-lobby-hint" class="muted small">En attente de l'hôte...</p>
+              <button id="cn-btn-shuffle-teams" class="btn btn-secondary btn-sm btn-full hidden">Équipes au hasard</button>
+              <button id="cn-btn-start" class="btn btn-cn btn-full btn-action hidden">Lancer la partie</button>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- CODENAMES ANIME — JEU -->
+    <section id="screen-cn-game" class="screen">
+      <div class="cn-game-shell">
+        <!-- Bandeau supérieur clair -->
+        <header class="glass cn-topbar stagger-item" data-dir="left" style="--i:0">
+          <div id="cn-you-pill" class="cn-you-pill">Vous : —</div>
+          <div class="cn-turn-box" id="cn-turn-box">Tour : Équipe A</div>
+          <div class="game-bottom-actions">
+            <button type="button" class="btn btn-ghost btn-xs btn-rules" data-rules="codenames" title="Règles rapides">?</button>
+            <button id="cn-btn-game-lobby" class="btn btn-ghost btn-xs hidden">Salon</button>
+            <button id="cn-btn-game-leave" class="btn btn-ghost btn-xs">Quitter</button>
+          </div>
+        </header>
+
+        <div id="cn-control-bar" class="glass cn-control-bar stagger-item" data-dir="right" style="--i:1"></div>
+
+        <!-- Vue 3 colonnes : Équipe A | Grille 5x5 | Équipe B + Journal -->
+        <div class="cn-arena">
+          <aside class="glass cn-roster cn-roster-a stagger-item" id="cn-roster-a" data-dir="left" style="--i:2">
+            <div class="cn-roster-head">
+              <span class="cn-team-title">Équipe A</span>
+              <strong class="cn-rem" id="cn-rem-a">9</strong>
+            </div>
+            <p class="cn-roster-sub">cartes restantes</p>
+            <ul id="cn-game-list-a" class="cn-game-list"></ul>
+          </aside>
+
+          <div class="glass cn-board-frame stagger-item" data-dir="left" style="--i:2">
+            <div id="cn-board" class="cn-board"></div>
+            <div class="cn-legend">
+              <span class="cn-leg-item"><i class="leg-dot leg-a"></i> Équipe A</span>
+              <span class="cn-leg-item"><i class="leg-dot leg-b"></i> Équipe B</span>
+              <span class="cn-leg-item"><i class="leg-dot leg-n"></i> Neutre</span>
+              <span class="cn-leg-item"><i class="leg-dot leg-x"></i> Assassin</span>
+            </div>
+          </div>
+
+          <div class="cn-right-col">
+            <aside class="glass cn-roster cn-roster-b stagger-item" id="cn-roster-b" data-dir="right" style="--i:2">
+              <div class="cn-roster-head">
+                <span class="cn-team-title">Équipe B</span>
+                <strong class="cn-rem" id="cn-rem-b">8</strong>
+              </div>
+              <p class="cn-roster-sub">cartes restantes</p>
+              <ul id="cn-game-list-b" class="cn-game-list"></ul>
+            </aside>
+
+            <div class="glass cn-feed-card stagger-item" data-dir="right" style="--i:3">
+              <p class="eyebrow" style="margin-bottom: 8px;">Qui a fait quoi</p>
+              <ul id="cn-history-list" class="cn-feed-list">
+                <li class="muted small">Aucune action pour l’instant.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div class="game-bottom-bar">
+          <span class="muted small">Codenames Anime · Salon <strong id="cn-hud-code">----</strong></span>
+        </div>
+      </div>
+    </section>
   </main>
 
-  <!-- Personnage guide interactif (modifiable dans public/assets/ et public/guide.js) -->
-  <div id="guide-widget" class="guide-widget" data-accent="a" aria-live="polite">
-    <div id="guide-bubble" class="glass guide-bubble">
+  <!-- Personnages guides en arrière-plan (derrière les cartes) -->
+  <div id="guide-stage" class="guide-stage" data-side="right" aria-hidden="true"></div>
+
+  <!-- Bulle d'info blanche au-dessus de l'interface -->
+  <div id="guide-bubble-wrap" class="guide-bubble-wrap" data-side="right" data-accent="a" aria-live="polite">
+    <div id="guide-bubble" class="guide-bubble">
       <div class="guide-bubble-head">
         <span id="guide-name" class="guide-name">Guide</span>
         <button id="guide-hide" class="guide-close" type="button" title="Masquer le personnage">×</button>
       </div>
       <p id="guide-text">Passe la souris sur un bouton pour que je t’explique.</p>
     </div>
-    <img id="guide-sprite" class="guide-sprite" src="assets/guide-esquive.png" alt="Guide" />
   </div>
+  <button id="admin-toggle" class="glass admin-toggle" type="button" title="Mode Admin">Admin</button>
+  <button id="avatar-toggle" class="glass avatar-toggle" type="button" title="Changer d'avatar">Avatar</button>
+
+  <div id="avatar-modal" class="admin-modal hidden">
+    <div class="glass card avatar-modal-card">
+      <div class="guide-bubble-head" style="margin-bottom: 12px;">
+        <span class="eyebrow" style="margin: 0;">Choisir un avatar</span>
+        <button id="avatar-modal-close" class="guide-close" type="button" style="color: var(--muted);">×</button>
+      </div>
+      <div id="avatar-grid" class="avatar-grid"></div>
+    </div>
+  </div>
+
+  <!-- Modale Règles rapides (10 secondes) -->
+  <div id="rules-modal" class="admin-modal hidden">
+    <div class="glass card rules-modal-card">
+      <div class="guide-bubble-head" style="margin-bottom: 12px;">
+        <span id="rules-modal-title" class="eyebrow" style="margin: 0;">Règles</span>
+        <button id="rules-modal-close" class="guide-close" type="button" style="color: var(--muted);">×</button>
+      </div>
+      <div id="rules-modal-body" class="rules-modal-body"></div>
+      <p id="rules-modal-shortcut" class="muted small rules-shortcut-note"></p>
+    </div>
+  </div>
+
+  <div id="admin-modal" class="admin-modal hidden">
+    <div class="glass card admin-modal-card">
+      <div class="guide-bubble-head" style="margin-bottom: 12px;">
+        <span class="eyebrow" style="margin: 0;">Mode Admin</span>
+        <button id="admin-modal-close" class="guide-close" type="button" style="color: var(--muted);">×</button>
+      </div>
+      <p class="muted small" style="margin-bottom: 14px;">
+        Débloque l’ajout de bots dans les salons Esquive, Coup Fatal et Codenames.
+      </p>
+      <form id="admin-form" class="ban-form" style="max-width: none; margin-bottom: 10px;">
+        <input id="admin-code-input" type="password" placeholder="Code admin..." autocomplete="off" />
+        <button type="submit" class="btn btn-primary btn-sm">Valider</button>
+      </form>
+      <div id="admin-error" class="alert hidden" style="margin-bottom: 8px;"></div>
+      <button id="admin-logout-btn" class="btn btn-ghost btn-xs hidden">Désactiver le mode admin</button>
+    </div>
+  </div>
+
   <button id="guide-toggle" class="glass guide-toggle hidden" type="button" title="Afficher le guide">Guide</button>
 
   <div id="toast" class="toast hidden"></div>
 
+  <script src="admin.js"></script>
+  <script src="avatars.js"></script>
+  <script src="ux.js"></script>
   <script src="client.js"></script>
   <script src="coupfatal.js"></script>
+  <script src="codenames.js"></script>
   <script src="guide.js"></script>
+  <script src="motion.js"></script>
 </body>
 </html>

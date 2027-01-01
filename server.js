@@ -3,8 +3,10 @@ const http = require('http');
 const path = require('path');
 const { WebSocketServer } = require('ws');
 const coupFatal = require('./coupfatal');
+const codenames = require('./codenames');
 
 const PORT = process.env.PORT || 3000;
+const ADMIN_CODE = process.env.ADMIN_CODE || 'admin';
 
 const WORD_BANK = [
   'Iceberg', 'Parapluie', 'Ascenseur', 'Brosse à dents', 'Réveil', 'Valise', 'Coussin', 'Lunettes',
@@ -44,7 +46,7 @@ const app = express();
 app.use(express.static(path.join(__dirname, 'public')));
 
 app.get('/health', (_req, res) => {
-  res.json({ ok: true, rooms: rooms.size, cfRooms: coupFatal.getRoomCount() });
+  res.json({ ok: true, rooms: rooms.size, cfRooms: coupFatal.getRoomCount(), cnRooms: codenames.getRoomCount() });
 });
 
 const server = http.createServer(app);
@@ -138,6 +140,7 @@ function createRoom(hostPlayer) {
     roundOutcome: null,
     history: [],
     tickInterval: null,
+    botTimeout: null,
     cleanupTimeout: null,
   };
   rooms.set(code, room);
@@ -152,13 +155,20 @@ function getRoleForPlayer(room, player) {
   return 'guesser';
 }
 
+function sanitizeAvatar(av) {
+  const s = String(av || '').trim().toLowerCase().slice(0, 20);
+  return /^[a-z0-9_-]+$/.test(s) ? s : 'kitsune';
+}
+
 function buildStateForPlayer(room, player) {
   const role = getRoleForPlayer(room, player);
   const playersList = Array.from(room.players.values()).map((p) => ({
     id: p.id,
     name: p.name,
+    avatar: p.avatar || 'kitsune',
     team: p.team,
-    connected: p.connected !== false,
+    isBot: !!p.isBot,
+    connected: p.isBot ? true : p.connected !== false,
     isHost: p.id === room.hostId,
     isSpeaker: p.id === room.speakerId && room.phase !== 'LOBBY' && room.phase !== 'GAME_OVER',
   }));
@@ -220,6 +230,10 @@ function stopTimers(room) {
     clearInterval(room.tickInterval);
     room.tickInterval = null;
   }
+  if (room.botTimeout) {
+    clearTimeout(room.botTimeout);
+    room.botTimeout = null;
+  }
 }
 
 function startPhaseTimer(room, durationSeconds, onExpire) {
@@ -259,6 +273,10 @@ function autoCompleteBannedWords(room) {
 
 function enterGuessPhase(room) {
   if (room.phase !== 'TRAP_PHASE') return;
+  if (room.botTimeout) {
+    clearTimeout(room.botTimeout);
+    room.botTimeout = null;
+  }
   if (room.bannedWords.length === 0) {
     autoCompleteBannedWords(room);
   }
@@ -267,6 +285,33 @@ function enterGuessPhase(room) {
     endRound(room, { winnerTeam: null, reason: 'timeout' });
   });
   broadcastState(room);
+}
+
+function scheduleBotTraps(room) {
+  const oppTeam = room.activeTeam === 'A' ? 'B' : 'A';
+  const oppPlayers = getTeamPlayers(room, oppTeam);
+  const onlyBots = oppPlayers.length > 0 && oppPlayers.every((p) => p.isBot);
+  if (!onlyBots) return;
+
+  const step = () => {
+    if (room.phase !== 'TRAP_PHASE') return;
+    if (room.bannedWords.length >= room.settings.banCount) {
+      room.botTimeout = setTimeout(() => {
+        if (room.phase === 'TRAP_PHASE') enterGuessPhase(room);
+      }, 500);
+      return;
+    }
+    const normTarget = normalizeTrapWord(room.targetWord);
+    const pool = RANDOM_TRAP_WORDS.filter((w) => w !== normTarget && !room.bannedWords.includes(w));
+    if (pool.length === 0) {
+      enterGuessPhase(room);
+      return;
+    }
+    room.bannedWords.push(pool[Math.floor(Math.random() * pool.length)]);
+    broadcastState(room);
+    room.botTimeout = setTimeout(step, 450);
+  };
+  room.botTimeout = setTimeout(step, 500);
 }
 
 function shuffleArray(arr) {
@@ -333,6 +378,7 @@ function startTrapPhase(room, forceSwapTeam = false) {
   });
 
   broadcastState(room);
+  scheduleBotTraps(room);
   return { ok: true };
 }
 
@@ -459,6 +505,8 @@ function leaveRoom(ws) {
 wss.on('connection', (ws) => {
   ws._meta = {};
   ws._cfMeta = null;
+  ws._cnMeta = null;
+  ws._isAdmin = false;
 
   ws.on('message', (raw) => {
     let msg;
@@ -468,7 +516,41 @@ wss.on('connection', (ws) => {
       return;
     }
 
+    if (msg.type === 'admin_auth') {
+      if (String(msg.code || '').trim() === ADMIN_CODE) {
+        ws._isAdmin = true;
+        send(ws, { type: 'admin_status', isAdmin: true });
+      } else {
+        send(ws, { type: 'admin_status', isAdmin: false, error: 'Code admin invalide.' });
+      }
+      return;
+    }
+    if (msg.type === 'admin_logout') {
+      ws._isAdmin = false;
+      send(ws, { type: 'admin_status', isAdmin: false });
+      return;
+    }
+
+    if (msg.type === 'resolve_room') {
+      const code = String(msg.code || '').trim().toUpperCase();
+      if (code.length < 4) {
+        send(ws, { type: 'room_resolved', game: null, code, error: 'Entrez un code à 4 caractères.' });
+        return;
+      }
+      if (rooms.has(code)) {
+        send(ws, { type: 'room_resolved', game: 'esquive', code });
+      } else if (coupFatal.hasRoom(code)) {
+        send(ws, { type: 'room_resolved', game: 'coupfatal', code });
+      } else if (codenames.hasRoom(code)) {
+        send(ws, { type: 'room_resolved', game: 'codenames', code });
+      } else {
+        send(ws, { type: 'room_resolved', game: null, code, error: `Aucun salon trouvé pour « ${code} ».` });
+      }
+      return;
+    }
+
     if (coupFatal.handleMessage(ws, msg, wss.clients)) return;
+    if (codenames.handleMessage(ws, msg)) return;
 
     if (msg.type === 'reconnect') {
       const code = String(msg.code || '').trim().toUpperCase();
@@ -502,7 +584,7 @@ wss.on('connection', (ws) => {
       leaveRoom(ws);
       const id = makeId('p');
       const token = makeId('tok');
-      const player = { id, token, name: sanitizeName(msg.name), team: 'A', connected: true, ws };
+      const player = { id, token, name: sanitizeName(msg.name), avatar: sanitizeAvatar(msg.avatar), team: 'A', connected: true, ws };
       const room = createRoom(player);
       ws._meta = { roomCode: room.code, playerId: id };
       send(ws, { type: 'joined', code: room.code, playerId: id, token });
@@ -525,7 +607,7 @@ wss.on('connection', (ws) => {
       const id = makeId('p');
       const token = makeId('tok');
       const team = pickBalancedTeam(room);
-      const player = { id, token, name: sanitizeName(msg.name), team, connected: true, ws };
+      const player = { id, token, name: sanitizeName(msg.name), avatar: sanitizeAvatar(msg.avatar), team, connected: true, ws };
       room.players.set(id, player);
       ws._meta = { roomCode: room.code, playerId: id };
       send(ws, { type: 'joined', code: room.code, playerId: id, token });
@@ -548,10 +630,45 @@ wss.on('connection', (ws) => {
       return;
     }
 
+    if (msg.type === 'set_avatar') {
+      player.avatar = sanitizeAvatar(msg.avatar);
+      broadcastState(room);
+      return;
+    }
+
+    if (msg.type === 'randomize_teams' && isHost && room.phase === 'LOBBY') {
+      const shuffled = shuffleArray(Array.from(room.players.values()));
+      shuffled.forEach((p, idx) => {
+        p.team = idx % 2 === 0 ? 'A' : 'B';
+      });
+      broadcastState(room);
+      return;
+    }
+
     if (msg.type === 'switch_team' && room.phase === 'LOBBY') {
       const targetTeam = msg.team === 'A' || msg.team === 'B' ? msg.team : player.team === 'A' ? 'B' : 'A';
       player.team = targetTeam;
       broadcastState(room);
+      return;
+    }
+
+    if (msg.type === 'add_bot' && ws._isAdmin && isHost && room.phase === 'LOBBY') {
+      if (room.players.size >= 16) return;
+      const team = msg.team === 'A' || msg.team === 'B' ? msg.team : pickBalancedTeam(room);
+      const botId = makeId('bot');
+      const num = Array.from(room.players.values()).filter((p) => p.isBot).length + 1;
+      room.players.set(botId, { id: botId, name: `Bot ${num}`, avatar: 'ghost', team, isBot: true, connected: true, ws: null });
+      broadcastState(room);
+      return;
+    }
+
+    if (msg.type === 'remove_bot' && ws._isAdmin && isHost && room.phase === 'LOBBY') {
+      const team = msg.team === 'A' || msg.team === 'B' ? msg.team : null;
+      const bot = Array.from(room.players.values()).reverse().find((p) => p.isBot && (!team || p.team === team));
+      if (bot) {
+        room.players.delete(bot.id);
+        broadcastState(room);
+      }
       return;
     }
 
@@ -660,6 +777,7 @@ wss.on('connection', (ws) => {
   ws.on('close', () => {
     disconnectSocket(ws);
     coupFatal.disconnectCfSocket(ws);
+    codenames.disconnectCnSocket(ws);
   });
 });
 

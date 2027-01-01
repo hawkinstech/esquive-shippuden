@@ -8,7 +8,6 @@
   const cfLobbyScreen = document.getElementById('screen-cf-lobby');
   const cfGameScreen = document.getElementById('screen-cf-game');
 
-  const cfInputName = document.getElementById('cf-input-name');
   const cfInputCode = document.getElementById('cf-input-code');
   const cfHomeError = document.getElementById('cf-home-error');
   const cfResumeBanner = document.getElementById('cf-resume-banner');
@@ -26,6 +25,7 @@
   const cfSetMode = Array.from(document.querySelectorAll('#cf-set-mode button'));
   const cfSetTime = Array.from(document.querySelectorAll('#cf-set-time button'));
   const cfSetPublic = Array.from(document.querySelectorAll('#cf-set-public button'));
+  const cfSetDiff = Array.from(document.querySelectorAll('#cf-set-diff input[type="checkbox"]'));
   const cfLobbyError = document.getElementById('cf-lobby-error');
   const cfLobbyHint = document.getElementById('cf-lobby-hint');
   const cfBtnStart = document.getElementById('cf-btn-start');
@@ -41,11 +41,10 @@
   let ws = null;
   let state = null;
   let lastStageKey = '';
+  let lastLobbyPlayersKey = '';
   let typingText = '';
   let typingName = '';
   let toastTimer = null;
-
-  cfInputName.value = localStorage.getItem('esquive_name') || '';
 
   function showToast(text) {
     toastEl.textContent = text;
@@ -55,8 +54,9 @@
   }
 
   function showOnly(screenEl) {
+    if (!screenEl || screenEl.classList.contains('active')) return;
     document.querySelectorAll('.screen').forEach((s) => s.classList.remove('active'));
-    if (screenEl) screenEl.classList.add('active');
+    screenEl.classList.add('active');
   }
 
   function escapeHtml(str) {
@@ -96,6 +96,7 @@
     }
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
     ws = new WebSocket(`${proto}://${location.host}`);
+    if (window.registerGameSocket) window.registerGameSocket(ws);
 
     ws.onopen = () => {
       send({ type: 'cf_list_public' });
@@ -104,6 +105,7 @@
 
     ws.onmessage = (event) => {
       const msg = JSON.parse(event.data);
+      if (window.adminState?.handleMessage(msg)) return;
       if (msg.type === 'cf_public_rooms') {
         renderPublicRooms(msg.rooms || []);
         return;
@@ -170,6 +172,7 @@
       }
       if (msg.type === 'cf_state') {
         state = msg;
+        window.uxHelpers?.notifyRosterDiff(`cf_${state.code}`, state.players, state.myId);
         renderState();
       }
     };
@@ -196,9 +199,9 @@
       btn.className = 'btn btn-secondary btn-xs';
       btn.textContent = 'Rejoindre';
       btn.addEventListener('click', () => {
-        const name = cfInputName.value.trim();
-        localStorage.setItem('esquive_name', name);
-        connect(() => send({ type: 'cf_join_room', code: r.code, name }));
+        const name = window.uxHelpers ? window.uxHelpers.requireName(cfHomeError) : (localStorage.getItem('esquive_name') || '').trim();
+        if (!name) return;
+        connect(() => send({ type: 'cf_join_room', code: r.code, name, avatar: window.avatarSystem?.get() }));
       });
       li.appendChild(btn);
       cfPublicList.appendChild(li);
@@ -223,37 +226,48 @@
   function renderLobby() {
     cfLobbyCode.textContent = state.code;
     cfLobbyCount.textContent = `${state.players.length} joueur${state.players.length > 1 ? 's' : ''}`;
-    cfLobbyPlayers.innerHTML = '';
-    state.players.forEach((p, idx) => {
-      const li = document.createElement('li');
-      li.className = 'player-row' + (!p.connected ? ' is-offline' : '');
-      li.style.setProperty('--i', idx);
-      const left = document.createElement('span');
-      left.textContent = p.name + (p.id === state.myId ? ' (vous)' : '');
-      li.appendChild(left);
 
-      const right = document.createElement('div');
-      right.style.display = 'flex';
-      right.style.alignItems = 'center';
-      right.style.gap = '6px';
-      const tag = document.createElement('span');
-      tag.className = 'tag';
-      if (!p.connected) tag.textContent = 'hors ligne';
-      else if (p.isPresenter) tag.textContent = 'Présentateur';
-      else if (p.isHost) tag.textContent = 'Hôte';
-      if (tag.textContent) right.appendChild(tag);
+    const playersKey = state.players.map((p) => `${p.id}:${p.name}:${p.avatar}:${p.connected}:${p.isHost}:${p.isPresenter}`).join('|');
+    if (playersKey !== lastLobbyPlayersKey) {
+      lastLobbyPlayersKey = playersKey;
+      cfLobbyPlayers.innerHTML = '';
+      state.players.forEach((p, idx) => {
+        const li = document.createElement('li');
+        li.className = 'player-row' + (!p.connected ? ' is-offline' : '');
+        li.style.setProperty('--i', idx);
+        const left = document.createElement('span');
+        left.className = 'name-with-avatar';
+        if (window.uxHelpers) left.appendChild(window.uxHelpers.createPresenceDot(p.connected));
+        if (window.avatarSystem) left.appendChild(window.avatarSystem.createEl(p.avatar, 24));
+        const txt = document.createElement('span');
+        txt.textContent = p.name + (p.id === state.myId ? ' (vous)' : '');
+        left.appendChild(txt);
+        li.appendChild(left);
 
-      if (state.isHost && p.id !== state.myId) {
-        const kick = document.createElement('button');
-        kick.className = 'btn btn-ghost btn-xs';
-        kick.textContent = '×';
-        kick.title = 'Exclure';
-        kick.addEventListener('click', () => send({ type: 'cf_kick', targetId: p.id }));
-        right.appendChild(kick);
-      }
-      li.appendChild(right);
-      cfLobbyPlayers.appendChild(li);
-    });
+        const right = document.createElement('div');
+        right.style.display = 'flex';
+        right.style.alignItems = 'center';
+        right.style.gap = '6px';
+        const tag = document.createElement('span');
+        tag.className = 'tag';
+        if (!p.connected) tag.textContent = 'hors ligne';
+        else if (p.isBot) tag.textContent = 'Bot';
+        else if (p.isPresenter) tag.textContent = 'Présentateur';
+        else if (p.isHost) tag.textContent = 'Hôte';
+        if (tag.textContent) right.appendChild(tag);
+
+        if (state.isHost && p.id !== state.myId) {
+          const kick = document.createElement('button');
+          kick.className = 'btn btn-ghost btn-xs';
+          kick.textContent = '×';
+          kick.title = 'Exclure';
+          kick.addEventListener('click', () => send({ type: 'cf_kick', targetId: p.id }));
+          right.appendChild(kick);
+        }
+        li.appendChild(right);
+        cfLobbyPlayers.appendChild(li);
+      });
+    }
 
     cfSetMode.forEach((b) => {
       b.classList.toggle('active', b.dataset.val === state.mode);
@@ -266,6 +280,11 @@
     cfSetPublic.forEach((b) => {
       b.classList.toggle('active', (b.dataset.val === 'true') === state.isPublic);
       b.disabled = !state.isHost;
+    });
+    const activeDiffs = Array.isArray(state.difficulties) ? state.difficulties : ['Facile', 'Moyen', 'Difficile', 'Expert'];
+    cfSetDiff.forEach((cb) => {
+      cb.checked = activeDiffs.includes(cb.value);
+      cb.disabled = !state.isHost;
     });
 
     cfBtnStart.classList.toggle('hidden', !state.isHost);
@@ -281,7 +300,8 @@
       const div = document.createElement('div');
       div.className = 'cf-player-pill' + (p.isActive ? ' is-active' : '') + (p.eliminated ? ' is-eliminated' : '');
       const statText = state.mode === 'buzzer' ? `${p.score} pts` : `${p.time}s`;
-      div.innerHTML = `<span>${escapeHtml(p.name)}</span><span class="cf-stat" id="cf-stat-${p.id}">${statText}</span>`;
+      const avHtml = window.avatarSystem ? window.avatarSystem.html(p.avatar, 22) : '';
+      div.innerHTML = `${avHtml}<span>${escapeHtml(p.name)}</span><span class="cf-stat" id="cf-stat-${p.id}">${statText}</span>`;
       cfPlayersStrip.appendChild(div);
     });
   }
@@ -318,7 +338,7 @@
       const pauseNote = state.paused ? ' · EN PAUSE' : '';
       const modeLabel = state.mode === 'buzzer' ? 'Buzzer' : state.mode === 'presentateur' ? 'Présentateur' : 'Classique';
       let html = `
-        <span class="role-pill">${modeLabel} · ${escapeHtml(state.theme || 'Culture')}${pauseNote}</span>
+        <span class="role-pill">${modeLabel} · ${escapeHtml(state.theme || 'Culture')}${state.difficulty ? ` · ${escapeHtml(state.difficulty)}` : ''}${pauseNote}</span>
         <div class="cf-question-text">${escapeHtml(state.question)}</div>
       `;
 
@@ -418,7 +438,7 @@
   // Navigation Hub <-> Coup Fatal
   if (hubOpenCf) {
     hubOpenCf.addEventListener('click', () => {
-      cfInputName.value = cfInputName.value || localStorage.getItem('esquive_name') || '';
+      if (window.uxHelpers && !window.uxHelpers.requireName()) return;
       showOnly(cfHomeScreen);
       connect(() => send({ type: 'cf_list_public' }));
     });
@@ -455,21 +475,21 @@
   });
 
   cfBtnCreate.addEventListener('click', () => {
-    const name = cfInputName.value.trim();
-    localStorage.setItem('esquive_name', name);
-    connect(() => send({ type: 'cf_create_room', name, mode: 'classique', initialTime: 60, isPublic: true }));
+    const name = window.uxHelpers ? window.uxHelpers.requireName(cfHomeError) : (localStorage.getItem('esquive_name') || '').trim();
+    if (!name) return;
+    connect(() => send({ type: 'cf_create_room', name, avatar: window.avatarSystem?.get(), mode: 'classique', initialTime: 60, isPublic: true }));
   });
 
   cfBtnJoin.addEventListener('click', () => {
+    const name = window.uxHelpers ? window.uxHelpers.requireName(cfHomeError) : (localStorage.getItem('esquive_name') || '').trim();
+    if (!name) return;
     const code = cfInputCode.value.trim().toUpperCase();
     if (code.length < 4) {
       cfHomeError.textContent = 'Entrez un code à 4 caractères.';
       cfHomeError.classList.remove('hidden');
       return;
     }
-    const name = cfInputName.value.trim();
-    localStorage.setItem('esquive_name', name);
-    connect(() => send({ type: 'cf_join_room', code, name }));
+    connect(() => send({ type: 'cf_join_room', code, name, avatar: window.avatarSystem?.get() }));
   });
 
   cfInputCode.addEventListener('keydown', (e) => {
@@ -484,6 +504,7 @@
   });
 
   function doCfLeave() {
+    if (state) window.uxHelpers?.clearRosterCache(`cf_${state.code}`);
     send({ type: 'cf_leave_room' });
     clearSession();
     state = null;
@@ -494,10 +515,36 @@
   cfBtnLeave.addEventListener('click', doCfLeave);
   cfBtnGameLeave.addEventListener('click', doCfLeave);
   cfBtnStart.addEventListener('click', () => send({ type: 'cf_start_game' }));
+  document.getElementById('cf-btn-add-bot')?.addEventListener('click', () => send({ type: 'cf_add_bot' }));
+  document.getElementById('cf-btn-rm-bot')?.addEventListener('click', () => send({ type: 'cf_remove_bot' }));
   cfBtnPause.addEventListener('click', () => send({ type: 'cf_toggle_pause' }));
   cfBtnGameLobby.addEventListener('click', () => send({ type: 'cf_back_to_lobby' }));
 
   cfSetMode.forEach((b) => b.addEventListener('click', () => state?.isHost && send({ type: 'cf_update_settings', mode: b.dataset.val })));
   cfSetTime.forEach((b) => b.addEventListener('click', () => state?.isHost && send({ type: 'cf_update_settings', initialTime: Number(b.dataset.val) })));
   cfSetPublic.forEach((b) => b.addEventListener('click', () => state?.isHost && send({ type: 'cf_update_settings', isPublic: b.dataset.val === 'true' })));
+
+  cfSetDiff.forEach((cb) => {
+    cb.addEventListener('change', () => {
+      if (!state?.isHost) return;
+      const chosen = cfSetDiff.filter((el) => el.checked).map((el) => el.value);
+      if (chosen.length === 0) {
+        cb.checked = true;
+        showToast('Sélectionnez au moins un niveau de difficulté.');
+        return;
+      }
+      send({ type: 'cf_update_settings', difficulties: chosen });
+    });
+  });
+
+  // Raccourci clavier Coup Fatal : Espace pour BUZZ instantanément
+  document.addEventListener('keydown', (e) => {
+    if (e.code !== 'Space') return;
+    if (!cfGameScreen.classList.contains('active') || !state) return;
+    if (state.phase !== 'PLAYING' || state.mode !== 'buzzer' || state.activePlayerId !== null || state.isEliminated || state.paused) return;
+    const tag = document.activeElement?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    e.preventDefault();
+    send({ type: 'cf_buzz' });
+  });
 })();

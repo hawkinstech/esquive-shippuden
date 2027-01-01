@@ -67,8 +67,22 @@ function broadcastPublicRooms(allClients) {
   }
 }
 
+const ALL_DIFFICULTIES = ['Facile', 'Moyen', 'Difficile', 'Expert'];
+
+function sanitizeDifficulties(list) {
+  if (!Array.isArray(list)) return [...ALL_DIFFICULTIES];
+  const valid = Array.from(new Set(list.filter((d) => ALL_DIFFICULTIES.includes(d))));
+  return valid.length > 0 ? valid : [...ALL_DIFFICULTIES];
+}
+
+function getFilteredQuestions(room) {
+  const allowed = new Set(room.difficulties || ALL_DIFFICULTIES);
+  const filtered = questionsList.filter((q) => allowed.has(q.difficulte));
+  return filtered.length > 0 ? filtered : [...questionsList];
+}
+
 function drawQuestion(room) {
-  if (room.questionsLeft.length === 0) room.questionsLeft = [...questionsList];
+  if (room.questionsLeft.length === 0) room.questionsLeft = getFilteredQuestions(room);
   const idx = Math.floor(Math.random() * room.questionsLeft.length);
   const q = room.questionsLeft.splice(idx, 1)[0];
   return q;
@@ -83,6 +97,15 @@ function clearTimers(room) {
     clearTimeout(room.transitionTimeout);
     room.transitionTimeout = null;
   }
+  if (room.botTimeout) {
+    clearTimeout(room.botTimeout);
+    room.botTimeout = null;
+  }
+}
+
+function sanitizeAvatar(av) {
+  const s = String(av || '').trim().toLowerCase().slice(0, 20);
+  return /^[a-z0-9_-]+$/.test(s) ? s : 'kitsune';
 }
 
 function buildStateFor(room, player) {
@@ -96,10 +119,12 @@ function buildStateFor(room, player) {
   const playersList = Array.from(room.players.values()).map((p) => ({
     id: p.id,
     name: p.name,
+    avatar: p.avatar || 'kitsune',
     time: p.time,
     score: p.score,
     eliminated: p.eliminated,
-    connected: p.connected !== false,
+    isBot: !!p.isBot,
+    connected: p.isBot ? true : p.connected !== false,
     isHost: p.id === room.hostId,
     isPresenter: room.mode === 'presentateur' && p.id === room.hostId,
     isActive: p.id === room.activePlayerId && room.phase === 'PLAYING',
@@ -121,6 +146,7 @@ function buildStateFor(room, player) {
     mode: room.mode,
     isPublic: room.isPublic,
     initialTime: room.initialTime,
+    difficulties: room.difficulties || [...ALL_DIFFICULTIES],
     paused: room.paused,
     questionNumber: room.questionNumber,
     wrongAttempts: room.wrongAttempts,
@@ -283,6 +309,14 @@ function nextTurn(room) {
 
   if (room.mode !== 'buzzer' && room.activePlayerId) {
     startClassicTimer(room);
+    const activeP = room.players.get(room.activePlayerId);
+    if (activeP && activeP.isBot) {
+      room.botTimeout = setTimeout(() => {
+        if (room.phase === 'PLAYING' && !room.paused && room.activePlayerId === activeP.id) {
+          scheduleTransition(room, `${activeP.name} passe son tour.`);
+        }
+      }, 2400);
+    }
   }
 }
 
@@ -296,6 +330,7 @@ function createRoom(hostPlayer, { mode, initialTime, isPublic }) {
     phase: 'LOBBY',
     mode: safeMode,
     initialTime: safeTime,
+    difficulties: [...ALL_DIFFICULTIES],
     isPublic: !!isPublic,
     paused: false,
     players: new Map([[hostPlayer.id, hostPlayer]]),
@@ -313,6 +348,7 @@ function createRoom(hostPlayer, { mode, initialTime, isPublic }) {
     winnerText: '',
     interval: null,
     transitionTimeout: null,
+    botTimeout: null,
     cleanupTimeout: null,
   };
   cfRooms.set(code, room);
@@ -432,6 +468,7 @@ function handleMessage(ws, msg, allClients) {
       id,
       token,
       name: sanitizeName(msg.name),
+      avatar: sanitizeAvatar(msg.avatar),
       time,
       score: 0,
       eliminated: false,
@@ -468,6 +505,7 @@ function handleMessage(ws, msg, allClients) {
       id,
       token,
       name: sanitizeName(msg.name),
+      avatar: sanitizeAvatar(msg.avatar),
       time: room.initialTime,
       score: 0,
       eliminated: room.phase !== 'LOBBY',
@@ -490,6 +528,12 @@ function handleMessage(ws, msg, allClients) {
   if (!player) return true;
   const isHost = room.hostId === player.id;
 
+  if (msg.type === 'cf_set_avatar') {
+    player.avatar = sanitizeAvatar(msg.avatar);
+    broadcastState(room);
+    return true;
+  }
+
   if (msg.type === 'cf_leave_room') {
     leaveCfRoom(ws, allClients);
     return true;
@@ -502,6 +546,11 @@ function handleMessage(ws, msg, allClients) {
       for (const p of room.players.values()) p.time = room.initialTime;
     }
     if (typeof msg.isPublic === 'boolean') room.isPublic = msg.isPublic;
+    if (Array.isArray(msg.difficulties)) {
+      const clean = sanitizeDifficulties(msg.difficulties);
+      room.difficulties = clean;
+      room.questionsLeft = getFilteredQuestions(room);
+    }
     broadcastState(room);
     broadcastPublicRooms(allClients);
     return true;
@@ -513,6 +562,37 @@ function handleMessage(ws, msg, allClients) {
       send(target.ws, { type: 'cf_kicked' });
       const fakeWs = { _cfMeta: { code: room.code, playerId: target.id } };
       leaveCfRoom(fakeWs, allClients);
+    }
+    return true;
+  }
+
+  if (msg.type === 'cf_add_bot' && ws._isAdmin && isHost && room.phase === 'LOBBY') {
+    if (room.players.size >= 16) return true;
+    const botId = makeId('cfbot');
+    const num = Array.from(room.players.values()).filter((p) => p.isBot).length + 1;
+    room.players.set(botId, {
+      id: botId,
+      token: makeId('cft'),
+      name: `Bot ${num}`,
+      avatar: 'ghost',
+      time: room.initialTime,
+      score: 0,
+      eliminated: false,
+      isBot: true,
+      connected: true,
+      ws: null,
+    });
+    broadcastState(room);
+    broadcastPublicRooms(allClients);
+    return true;
+  }
+
+  if (msg.type === 'cf_remove_bot' && ws._isAdmin && isHost && room.phase === 'LOBBY') {
+    const bot = Array.from(room.players.values()).reverse().find((p) => p.isBot);
+    if (bot) {
+      room.players.delete(bot.id);
+      broadcastState(room);
+      broadcastPublicRooms(allClients);
     }
     return true;
   }
@@ -536,7 +616,7 @@ function handleMessage(ws, msg, allClients) {
     room.questionNumber = 0;
     room.paused = false;
     room.winnerText = '';
-    room.questionsLeft = [...questionsList];
+    room.questionsLeft = getFilteredQuestions(room);
     broadcastPublicRooms(allClients);
     nextTurn(room);
     return true;
@@ -668,5 +748,6 @@ module.exports = {
   handleMessage,
   disconnectCfSocket,
   leaveCfRoom,
+  hasRoom: (code) => cfRooms.has(String(code || '').trim().toUpperCase()),
   getRoomCount: () => cfRooms.size,
 };
